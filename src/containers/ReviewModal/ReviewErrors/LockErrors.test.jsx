@@ -67,11 +67,11 @@ describe('LockErrors component', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('renders the lock error right after a 403, with exactly one lock request', async () => {
-    api.lockSubmission.mockRejectedValue(httpError(403, { lockStatus: lockStatuses.locked }));
+  it('renders the contested error right after a 409, with exactly one lock request', async () => {
+    api.lockSubmission.mockRejectedValue(httpError(409, { lockStatus: lockStatuses.locked }));
     await renderAndLock();
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expect(screen.getAllByText(badRequest)).toHaveLength(2);
+    expect(screen.getAllByText(contested)).toHaveLength(2);
     expect(api.lockSubmission).toHaveBeenCalledTimes(1);
     expect(api.lockSubmission).toHaveBeenCalledWith('u1');
   });
@@ -83,7 +83,7 @@ describe('LockErrors component', () => {
     expect(screen.getAllByText(badRequest)).toHaveLength(2);
   });
 
-  it('renders the contested error on a 409', async () => {
+  it('renders the contested error on a 409 with no body', async () => {
     api.lockSubmission.mockRejectedValue(httpError(409));
     await renderAndLock();
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
@@ -98,7 +98,7 @@ describe('LockErrors component', () => {
   });
 
   it('stays visible while stepping to the next submission', async () => {
-    api.lockSubmission.mockRejectedValue(httpError(403, { lockStatus: lockStatuses.locked }));
+    api.lockSubmission.mockRejectedValue(httpError(409, { lockStatus: lockStatuses.locked }));
     const user = await renderAndLock();
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     await user.click(screen.getByText('next'));

@@ -88,9 +88,10 @@ export const GradingProvider = ({ children, initialState = {} }) => {
       }
     },
     onError: (error, { submissionUUID }) => {
-      // With no lock status in the body, leave the submission alone: a plain failure.
+      // A contested lock is a 409 carrying the current lock status. With no lock status in the
+      // body, leave the submission alone: a plain failure.
       const lockStatus = error?.response?.data?.lockStatus;
-      if (error?.response?.status === ErrorStatuses.forbidden && lockStatus) {
+      if (error?.response?.status === ErrorStatuses.conflict && lockStatus) {
         patchSubmission(submissionUUID, { lockStatus });
       }
     },

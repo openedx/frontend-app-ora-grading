@@ -458,20 +458,22 @@ describe('ORA grading app integration tests', () => {
         expectRubricFilled();
       });
 
-      test('a 403 on lock shows the lock error after exactly one request', async () => {
+      test('a contested lock (409) shows the contested error and the new lock status', async () => {
         api.lockSubmission.mockRejectedValueOnce(
-          httpError(ErrorStatuses.forbidden, { lockStatus: lockStatuses.locked }),
+          httpError(ErrorStatuses.conflict, { lockStatus: lockStatuses.locked }),
         );
         await startGrading();
 
-        // LockErrors only special-cases 409, so a 403 shows the generic lock error.
         const lockError = await dialog().findAllByText(
-          reviewErrorMessages.errorLockBadRequestHeading.defaultMessage,
+          reviewErrorMessages.errorLockContestedHeading.defaultMessage,
         );
         expect(lockError.length).toBeGreaterThan(0);
         expect(api.lockSubmission).toHaveBeenCalledTimes(1);
         // The lock status from the error body is applied: someone else holds the lock.
         expect(dialog().getByText(lmsMessages.locked.defaultMessage)).toBeVisible();
+        expect(
+          dialog().queryByText(reviewActionsComponentsMessages.startGrading.defaultMessage),
+        ).not.toBeInTheDocument();
         expect(
           dialog().queryByText(rubricMessages.submitGrade.defaultMessage),
         ).not.toBeInTheDocument();

@@ -163,36 +163,46 @@ describe('GradingProvider', () => {
       expect(result.current.selected.gradeData).toEqual(filledGradeData);
     });
 
-    it('on a 403, patches lockStatus from the error body after exactly one request', async () => {
-      api.lockSubmission.mockRejectedValue(httpError(403, { lockStatus: lockStatuses.locked }));
+    it('on a 409, patches lockStatus from the error body after exactly one request', async () => {
+      api.lockSubmission.mockRejectedValue(httpError(409, { lockStatus: lockStatuses.locked }));
       const { result } = setup();
       await openAndLoad(result);
       act(() => { result.current.grading.startGrading(); });
       await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
       expect(api.lockSubmission).toHaveBeenCalledTimes(1);
-      expect(result.current.requests.setLock.errorStatus).toEqual(403);
+      expect(result.current.requests.setLock.errorStatus).toEqual(409);
       expect(result.current.selected.lockStatus).toEqual(lockStatuses.locked);
       expect(result.current.selected.gradingStatus).toEqual(lockStatuses.locked);
       expect(result.current.grading.showRubric).toBe(false);
       expect(result.current.grading.gradingData).toEqual({});
     });
 
-    it('on a 403 with no body, ends as a plain failure and keeps the lock status', async () => {
-      api.lockSubmission.mockRejectedValue(httpError(403));
+    it('on a 409 with no body, ends as a plain failure and keeps the lock status', async () => {
+      api.lockSubmission.mockRejectedValue(httpError(409));
       const { result } = setup();
       await openAndLoad(result);
       act(() => { result.current.grading.startGrading(); });
       await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
       expect(api.lockSubmission).toHaveBeenCalledTimes(1);
-      expect(result.current.requests.setLock.errorStatus).toEqual(403);
+      expect(result.current.requests.setLock.errorStatus).toEqual(409);
       expect(result.current.selected.lockStatus).toEqual(lockStatuses.unlocked);
       expect(result.current.selected.gradingStatus).toEqual(gradeStatuses.ungraded);
       expect(result.current.nav.allowNavigation).toBe(true);
     });
 
+    it('on a non-409 error, ignores any lockStatus in the body', async () => {
+      api.lockSubmission.mockRejectedValue(httpError(500, { lockStatus: lockStatuses.locked }));
+      const { result } = setup();
+      await openAndLoad(result);
+      act(() => { result.current.grading.startGrading(); });
+      await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
+      expect(result.current.requests.setLock.errorStatus).toEqual(500);
+      expect(result.current.selected.lockStatus).toEqual(lockStatuses.unlocked);
+    });
+
     it('does not create submission data from a lock response if none is loaded', async () => {
       api.fetchSubmission.mockReturnValue(new Promise(() => {}));
-      api.lockSubmission.mockRejectedValue(httpError(403, { lockStatus: lockStatuses.locked }));
+      api.lockSubmission.mockRejectedValue(httpError(409, { lockStatus: lockStatuses.locked }));
       const { result } = setup();
       act(() => { result.current.grading.openReview(['u1']); });
       act(() => { result.current.grading.startGrading(); });
@@ -349,7 +359,7 @@ describe('GradingProvider', () => {
     });
 
     it('reset the download and submit requests, but not the lock request', async () => {
-      api.lockSubmission.mockRejectedValue(httpError(403, { lockStatus: lockStatuses.locked }));
+      api.lockSubmission.mockRejectedValue(httpError(409, { lockStatus: lockStatuses.locked }));
       api.updateGrade.mockRejectedValue(new Error('nope'));
       const downloadSpy = jest.spyOn(download, 'downloadFiles')
         .mockRejectedValue(download.DownloadException(['a.pdf']));
