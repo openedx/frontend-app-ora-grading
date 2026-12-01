@@ -1,97 +1,98 @@
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { RequestKeys, RequestStates } from 'data/constants/requests';
-import { selectors, thunkActions } from 'data/redux';
-import {
-  mapStateToProps,
-  mapDispatchToProps,
-  FileDownload,
-  statusMapping,
-} from './FileDownload';
-import messages from './messages';
-import { renderWithIntl } from '../../testUtils';
 
-jest.mock('data/redux', () => ({
-  selectors: {
-    requests: { requestStatus: jest.fn((state, { requestKey }) => ({ status: 'inactive', requestKey })) },
-  },
-  thunkActions: {
-    download: { downloadFiles: jest.fn() },
-  },
+import * as download from 'data/download';
+import { renderWithProviders } from 'test/renderWithProviders';
+import { FileDownload, statusMapping } from './FileDownload';
+import messages from './messages';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
-describe('FileDownload', () => {
-  const defaultProps = {
-    requestStatus: { status: RequestStates.inactive },
-    downloadFiles: jest.fn(),
-  };
+jest.mock('data/download', () => ({
+  downloadFiles: jest.fn(),
+}));
 
+const deferred = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+};
+
+const initializeData = {
+  isEnabled: true,
+  courseMetadata: { courseId: 'test-course-id' },
+  oraMetadata: { name: 'ora', type: 'individual', prompts: [] },
+  submissions: { u1: { submissionUUID: 'u1', username: 'user-1' } },
+};
+
+const renderButton = () => renderWithProviders(<FileDownload />, {
+  initializeData,
+  gradingState: { selection: ['u1'], activeIndex: 0 },
+});
+
+const clickButton = () => userEvent.setup().click(screen.getByRole('button'));
+
+describe('FileDownload', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  describe('behavior', () => {
-    it('renders StatefulButton with default state when inactive', () => {
-      renderWithIntl(<FileDownload {...defaultProps} />);
-      const button = screen.getByRole('button');
-      expect(button).toBeInTheDocument();
-      expect(button).toHaveTextContent(messages.downloadFiles.defaultMessage);
-    });
-
-    it('renders with pending state when download is pending', () => {
-      const props = { ...defaultProps, requestStatus: { status: RequestStates.pending } };
-      renderWithIntl(<FileDownload {...props} />);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('pgn__stateful-btn-state-pending');
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      expect(button).toHaveTextContent(messages.downloading.defaultMessage);
-    });
-
-    it('renders with completed state when download is completed', () => {
-      const props = { ...defaultProps, requestStatus: { status: RequestStates.completed } };
-      renderWithIntl(<FileDownload {...props} />);
-      const button = screen.getByRole('button');
-      expect(button).toHaveClass('pgn__stateful-btn-state-completed');
-    });
-
-    it('renders with failed state when download fails', () => {
-      const props = { ...defaultProps, requestStatus: { status: RequestStates.failed } };
-      renderWithIntl(<FileDownload {...props} />);
-      const button = screen.getByRole('button');
-      expect(button).toBeInTheDocument();
-      expect(button).toHaveClass('pgn__stateful-btn-state-failed');
-      expect(button).toHaveTextContent(messages.retryDownload.defaultMessage);
-    });
-
-    it('calls downloadFiles when button is clicked', async () => {
-      renderWithIntl(<FileDownload {...defaultProps} />);
-      const user = userEvent.setup();
-      const button = screen.getByRole('button');
-      await user.click(button);
-      expect(defaultProps.downloadFiles).toHaveBeenCalledTimes(1);
-    });
-
-    it('maps request states to button states correctly', () => {
-      expect(statusMapping[RequestStates.inactive]).toBe('default');
-      expect(statusMapping[RequestStates.pending]).toBe('pending');
-      expect(statusMapping[RequestStates.completed]).toBe('completed');
-      expect(statusMapping[RequestStates.failed]).toBe('failed');
-    });
+  it('renders StatefulButton with default state when idle', () => {
+    renderButton();
+    const button = screen.getByRole('button');
+    expect(button).toBeInTheDocument();
+    expect(button).toHaveClass('pgn__stateful-btn-state-default');
+    expect(button).toHaveTextContent(messages.downloadFiles.defaultMessage);
   });
 
-  describe('mapStateToProps', () => {
-    const testState = { some: 'test-state' };
-
-    it('maps requestStatus from requests.requestStatus selector', () => {
-      const mapped = mapStateToProps(testState);
-      const expectedResult = selectors.requests.requestStatus(testState, { requestKey: RequestKeys.downloadFiles });
-      expect(mapped.requestStatus).toEqual(expectedResult);
-    });
+  it('downloads the selected submission\'s files when clicked', async () => {
+    download.downloadFiles.mockResolvedValue();
+    renderButton();
+    await clickButton();
+    await waitFor(() => expect(download.downloadFiles).toHaveBeenCalledTimes(1));
+    expect(download.downloadFiles).toHaveBeenCalledWith({ submissionUUID: 'u1', username: 'user-1' });
   });
 
-  describe('mapDispatchToProps', () => {
-    it('maps downloadFiles from thunkActions', () => {
-      expect(mapDispatchToProps.downloadFiles).toEqual(thunkActions.download.downloadFiles);
-    });
+  it('renders with pending state while the download is pending', async () => {
+    download.downloadFiles.mockReturnValue(new Promise(() => {}));
+    renderButton();
+    await clickButton();
+    const button = await screen.findByText(messages.downloading.defaultMessage);
+    const statefulButton = button.closest('button');
+    expect(statefulButton).toHaveClass('pgn__stateful-btn-state-pending');
+    expect(statefulButton).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('renders with completed state when the download succeeds', async () => {
+    const request = deferred();
+    download.downloadFiles.mockReturnValue(request.promise);
+    renderButton();
+    await clickButton();
+    await act(async () => { request.resolve(); });
+    await waitFor(() => expect(screen.getByRole('button')).toHaveClass('pgn__stateful-btn-state-completed'));
+  });
+
+  it('renders with failed state when the download fails', async () => {
+    download.downloadFiles.mockRejectedValue(new Error('failed'));
+    renderButton();
+    await clickButton();
+    await waitFor(() => expect(screen.getByRole('button')).toHaveClass('pgn__stateful-btn-state-failed'));
+    expect(screen.getByRole('button')).toHaveTextContent(messages.retryDownload.defaultMessage);
+  });
+
+  it('maps mutation statuses to button states correctly', () => {
+    expect(statusMapping.idle).toBe('default');
+    expect(statusMapping.pending).toBe('pending');
+    expect(statusMapping.success).toBe('completed');
+    expect(statusMapping.error).toBe('failed');
   });
 });

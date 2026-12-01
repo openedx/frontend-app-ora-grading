@@ -1,5 +1,4 @@
 import React from 'react';
-import { useDispatch } from 'react-redux';
 
 import { FullscreenModal, Truncate, useMediaQuery } from '@openedx/paragon';
 
@@ -18,14 +17,13 @@ import './ReviewModal.scss';
  * <ReviewModal />
  */
 export const ReviewModal = () => {
-  const dispatch = useDispatch();
   const {
     isLoading,
     title,
     onClose,
     isOpen,
     closeConfirmModalProps,
-  } = hooks.rendererHooks({ dispatch });
+  } = hooks.rendererHooks();
 
   const isMobile = useMediaQuery({ query: '(max-width: 768px)' });
 

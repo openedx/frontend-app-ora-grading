@@ -1,5 +1,4 @@
 import React from 'react';
-import { useDispatch } from 'react-redux';
 
 import { Button } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
@@ -11,13 +10,12 @@ import * as hooks from './hooks';
 
 export const StartGradingButton = () => {
   const intl = useIntl();
-  const dispatch = useDispatch();
   const {
     hide,
     buttonArgs,
     overrideGradeArgs,
     stopGradingArgs,
-  } = hooks.buttonHooks({ dispatch, intl });
+  } = hooks.buttonHooks({ intl });
 
   if (hide) {
     return null;

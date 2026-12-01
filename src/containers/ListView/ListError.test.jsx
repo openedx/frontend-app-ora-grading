@@ -1,81 +1,72 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { selectors, thunkActions } from 'data/redux';
-import { renderWithIntl } from '../../testUtils';
-import { ListError, mapDispatchToProps, mapStateToProps } from './ListError';
+
+import api from 'data/services/lms/api';
+import { renderWithProviders } from 'test/renderWithProviders';
+import { ListError } from './ListError';
 import messages from './messages';
 
-jest.mock('data/redux', () => ({
-  selectors: {
-    app: {
-      courseId: jest.fn((state) => state.courseId || 'test-course-id'),
-    },
-  },
-  thunkActions: {
-    app: {
-      initialize: jest.fn(),
-    },
-  },
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
 jest.mock('data/services/lms/urls', () => ({
   openResponse: (courseId) => `api/openResponse/${courseId}`,
 }));
 
-describe('ListError component', () => {
-  const props = {
-    courseId: 'test-course-id',
-    initializeApp: jest.fn(),
-  };
+const initializeData = {
+  isEnabled: true,
+  courseMetadata: { courseId: 'test-course-id' },
+  oraMetadata: { name: 'ora', prompts: [] },
+  submissions: {},
+};
 
+const renderListError = () => renderWithProviders(<ListError />, { initializeData });
+
+describe('ListError component', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  describe('behavior', () => {
-    it('renders error alert with proper styling', () => {
-      renderWithIntl(<ListError {...props} />);
-      const alert = screen.getByRole('alert');
-      expect(alert).toBeInTheDocument();
-      expect(alert).toHaveClass('alert-danger');
-    });
-
-    it('displays error heading and message', () => {
-      renderWithIntl(<ListError {...props} />);
-      const heading = screen.getByRole('alert').querySelector('.alert-heading');
-      expect(heading).toBeInTheDocument();
-      expect(heading).toHaveTextContent(messages.loadErrorHeading.defaultMessage);
-    });
-
-    it('displays try again button', () => {
-      renderWithIntl(<ListError {...props} />);
-      const button = screen.getByRole('button');
-      expect(button).toBeInTheDocument();
-      expect(button).toHaveClass('btn-primary');
-    });
-
-    it('calls initializeApp when try again button is clicked', async () => {
-      renderWithIntl(<ListError {...props} />);
-      const user = userEvent.setup();
-      const button = screen.getByRole('button');
-      await user.click(button);
-      expect(props.initializeApp).toHaveBeenCalledTimes(1);
-    });
+  it('renders error alert with proper styling', () => {
+    renderListError();
+    const alert = screen.getByRole('alert');
+    expect(alert).toBeInTheDocument();
+    expect(alert).toHaveClass('alert-danger');
   });
 
-  describe('mapStateToProps', () => {
-    const testState = { some: 'test-state' };
-    it('maps courseId from app.courseId selector', () => {
-      const mapped = mapStateToProps(testState);
-      expect(mapped.courseId).toEqual(selectors.app.courseId(testState));
-    });
+  it('displays error heading and message', () => {
+    renderListError();
+    const heading = screen.getByRole('alert').querySelector('.alert-heading');
+    expect(heading).toBeInTheDocument();
+    expect(heading).toHaveTextContent(messages.loadErrorHeading.defaultMessage);
   });
 
-  describe('mapDispatchToProps', () => {
-    it('maps initializeApp from thunkActions.app.initialize', () => {
-      expect(mapDispatchToProps.initializeApp).toEqual(
-        thunkActions.app.initialize,
-      );
-    });
+  it('links back to the open responses page for the course', () => {
+    renderListError();
+    const link = screen.getByRole('link', { name: new RegExp(messages.backToResponsesLowercase.defaultMessage) });
+    expect(link).toHaveAttribute('href', 'api/openResponse/test-course-id');
+  });
+
+  it('displays try again button', () => {
+    renderListError();
+    const button = screen.getByRole('button');
+    expect(button).toBeInTheDocument();
+    expect(button).toHaveClass('btn-primary');
+    expect(button).toHaveTextContent(messages.reloadSubmissions.defaultMessage);
+  });
+
+  it('refetches the initialize data when try again button is clicked', async () => {
+    api.initializeApp.mockResolvedValue(initializeData);
+    renderListError();
+    expect(api.initializeApp).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole('button'));
+    expect(api.initializeApp).toHaveBeenCalledTimes(1);
   });
 });

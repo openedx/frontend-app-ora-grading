@@ -37,9 +37,7 @@
     "@fortawesome/free-solid-svg-icons": "^5.15.4",
     "@fortawesome/react-fontawesome": "^0.2.0",
     "@openedx/paragon": "^23.4.5",
-    "@redux-beacon/segment": "^1.1.0",
-    "@redux-devtools/extension": "3.0.0",
-    "@reduxjs/toolkit": "^1.6.1",
+    "@tanstack/react-query": "^5.108.4",
     "@testing-library/user-event": "^14.0.0",
     "@zip.js/zip.js": "^2.4.6",
     "axios": "^0.28.0",
@@ -62,16 +60,9 @@
     "react-helmet": "^6.1.0",
     "react-intl": "6.4.7",
     "react-pdf": "^7.0.0",
-    "react-redux": "^7.2.9",
     "react-router": "6.21.3",
     "react-router-dom": "6.21.3",
-    "react-router-redux": "^5.0.0-alpha.9",
-    "redux": "4.2.1",
-    "redux-beacon": "^2.1.0",
-    "redux-logger": "3.0.6",
-    "redux-thunk": "2.4.2",
     "regenerator-runtime": "^0.14.0",
-    "reselect": "^4.0.0",
     "util": "^0.12.4",
     "whatwg-fetch": "^3.6.2"
   },
@@ -87,7 +78,6 @@
     "jest-environment-jsdom": "^29.7.0",
     "jest-expect-message": "^1.0.2",
     "react-dev-utils": "^12.0.1",
-    "react-test-renderer": "^18.3.1",
-    "redux-mock-store": "^1.5.5"
+    "react-test-renderer": "^18.3.1"
   }
 }

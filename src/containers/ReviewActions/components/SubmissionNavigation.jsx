@@ -1,37 +1,35 @@
 import React from 'react';
-import PropTypes from 'prop-types';
-import { connect } from 'react-redux';
 
 import { Icon, IconButton } from '@openedx/paragon';
 import { ChevronLeft, ChevronRight } from '@openedx/paragon/icons';
 import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 
-import { selectors, thunkActions } from 'data/redux';
+import { useGrading, useNavigation } from 'data/hooks';
 import messages from './messages';
 
 /**
  * <SubmissionNavigation />
  */
-export const SubmissionNavigation = ({
-  hasPrevSubmission,
-  hasNextSubmission,
-  loadPrev,
-  loadNext,
-  activeIndex,
-  selectionLength,
-  allowNavigation,
-}) => {
+export const SubmissionNavigation = () => {
   const intl = useIntl();
+  const { next, prev } = useGrading();
+  const {
+    activeIndex,
+    selectionLength,
+    hasNext,
+    hasPrev,
+    allowNavigation,
+  } = useNavigation();
   return (
     <span className="submission-navigation">
       <IconButton
         className="ml-1"
         size="inline"
-        disabled={!hasPrevSubmission || !allowNavigation}
+        disabled={!hasPrev || !allowNavigation}
         alt={intl.formatMessage(messages.loadPrevious)}
         src={ChevronLeft}
         iconAs={Icon}
-        onClick={loadPrev}
+        onClick={() => prev()}
       />
       <span className="ml-1">
         <FormattedMessage
@@ -42,42 +40,14 @@ export const SubmissionNavigation = ({
       <IconButton
         className="ml-1"
         size="inline"
-        disabled={!hasNextSubmission || !allowNavigation}
+        disabled={!hasNext || !allowNavigation}
         alt={intl.formatMessage(messages.loadNext)}
         src={ChevronRight}
         iconAs={Icon}
-        onClick={loadNext}
+        onClick={() => next()}
       />
     </span>
   );
 };
-SubmissionNavigation.defaultProps = {
-  hasPrevSubmission: false,
-  hasNextSubmission: false,
-  allowNavigation: false,
-};
-SubmissionNavigation.propTypes = {
-  // redux
-  allowNavigation: PropTypes.bool,
-  activeIndex: PropTypes.number.isRequired,
-  hasNextSubmission: PropTypes.bool,
-  hasPrevSubmission: PropTypes.bool,
-  loadNext: PropTypes.func.isRequired,
-  loadPrev: PropTypes.func.isRequired,
-  selectionLength: PropTypes.number.isRequired,
-};
 
-export const mapStateToProps = (state) => ({
-  allowNavigation: selectors.requests.allowNavigation(state),
-  activeIndex: selectors.grading.activeIndex(state),
-  hasNextSubmission: selectors.grading.next.doesExist(state),
-  hasPrevSubmission: selectors.grading.prev.doesExist(state),
-  selectionLength: selectors.grading.selectionLength(state),
-});
-
-export const mapDispatchToProps = {
-  loadNext: thunkActions.grading.loadNext,
-  loadPrev: thunkActions.grading.loadPrev,
-};
-
-export default connect(mapStateToProps, mapDispatchToProps)(SubmissionNavigation);
+export default SubmissionNavigation;

@@ -1,114 +1,99 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { selectors, actions, thunkActions } from 'data/redux';
-import { RequestKeys } from 'data/constants/requests';
-import { renderWithIntl } from '../../../testUtils';
-import { DownloadErrors, mapStateToProps, mapDispatchToProps } from './DownloadErrors';
 
-jest.mock('data/redux', () => ({
-  selectors: {
-    requests: {
-      isFailed: jest.fn((state) => state.isFailed || false),
-      error: jest.fn((state) => state.error || { files: [] }),
-    },
-  },
-  actions: {
-    requests: { clearRequest: jest.fn() },
-  },
-  thunkActions: {
-    download: { downloadFiles: jest.fn() },
-  },
+import * as download from 'data/download';
+import { useGrading } from 'data/hooks';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { renderWithProviders } from 'test/renderWithProviders';
+
+import { DownloadErrors } from './DownloadErrors';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
-describe('DownloadErrors component', () => {
-  const defaultProps = {
-    isFailed: false,
-    error: { files: [] },
-    clearState: jest.fn(),
-    downloadFiles: jest.fn(),
-  };
+const submission = {
+  gradeStatus: gradeStatuses.ungraded,
+  lockStatus: lockStatuses.unlocked,
+  gradeData: null,
+  response: { text: 'response', files: [] },
+};
+const heading = "Couldn't download files";
 
+const Download = () => {
+  const { downloadFiles } = useGrading();
+  return <button type="button" onClick={downloadFiles}>download</button>;
+};
+
+const renderAndDownload = async () => {
+  const user = userEvent.setup();
+  renderWithProviders(<><Download /><DownloadErrors /></>, {
+    initializeData: {
+      submissions: { u1: { submissionUUID: 'u1', username: 'user-u1' } },
+      oraMetadata: { name: 'ora' },
+    },
+    gradingState: { selection: ['u1'], activeIndex: 0, showReview: true },
+    submissions: { u1: submission },
+  });
+  expect(screen.queryByText(heading)).not.toBeInTheDocument();
+  await user.click(screen.getByText('download'));
+  return user;
+};
+
+describe('DownloadErrors component', () => {
+  let downloadSpy;
   beforeEach(() => {
     jest.clearAllMocks();
+    downloadSpy = jest.spyOn(download, 'downloadFiles')
+      .mockRejectedValue(download.DownloadException(['file-1-failed.error', 'file-2.failed']));
+  });
+  afterEach(() => {
+    downloadSpy.mockRestore();
   });
 
-  it('should not render when isFailed is false', () => {
-    const { container } = renderWithIntl(<DownloadErrors {...defaultProps} />);
-    expect(container.firstChild).toBeNull();
+  it('does not render when the download succeeds', async () => {
+    downloadSpy.mockResolvedValue();
+    await renderAndDownload();
+    await waitFor(() => expect(downloadSpy).toHaveBeenCalled());
+    expect(screen.queryByText(heading)).not.toBeInTheDocument();
   });
 
-  it('should render error message when isFailed is true', () => {
-    const props = {
-      ...defaultProps,
-      isFailed: true,
-      error: { files: ['file-1-failed.error', 'file-2.failed'] },
-    };
-    const { getByText } = renderWithIntl(<DownloadErrors {...props} />);
-    expect(getByText("Couldn't download files")).toBeInTheDocument();
+  it('renders the error and lists the failed files', async () => {
+    await renderAndDownload();
+    await waitFor(() => expect(screen.getByText(heading)).toBeInTheDocument());
+    expect(screen.getByText('file-1-failed.error')).toBeInTheDocument();
+    expect(screen.getByText('file-2.failed')).toBeInTheDocument();
+    expect(downloadSpy).toHaveBeenCalledWith({ submissionUUID: 'u1', username: 'user-u1' });
   });
 
-  it('should display list of failed files', () => {
-    const props = {
-      ...defaultProps,
-      isFailed: true,
-      error: { files: ['file-1-failed.error', 'file-2.failed'] },
-    };
-    const { getByText } = renderWithIntl(<DownloadErrors {...props} />);
-    expect(getByText('file-1-failed.error')).toBeInTheDocument();
-    expect(getByText('file-2.failed')).toBeInTheDocument();
+  it('renders with no file list when the error has no files', async () => {
+    downloadSpy.mockRejectedValue(download.FetchSubmissionFilesException());
+    await renderAndDownload();
+    await waitFor(() => expect(screen.getByText(heading)).toBeInTheDocument());
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 
-  it('should call clearState when dismiss button is clicked', async () => {
-    const props = {
-      ...defaultProps,
-      isFailed: true,
-      error: { files: ['test-file.error'] },
-    };
-    renderWithIntl(<DownloadErrors {...props} />);
-    const user = userEvent.setup();
+  it('dismiss resets the request', async () => {
+    const user = await renderAndDownload();
+    await waitFor(() => expect(screen.getByText(heading)).toBeInTheDocument());
     await user.click(screen.getByText('Dismiss'));
-    expect(props.clearState).toHaveBeenCalledWith({ requestKey: RequestKeys.downloadFiles });
+    await waitFor(() => expect(screen.queryByText(heading)).not.toBeInTheDocument());
+    expect(downloadSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('should call downloadFiles when retry button is clicked', async () => {
-    const props = {
-      ...defaultProps,
-      isFailed: true,
-      error: { files: ['test-file.error'] },
-    };
-    renderWithIntl(<DownloadErrors {...props} />);
-    const user = userEvent.setup();
+  it('retry downloads the files again', async () => {
+    const user = await renderAndDownload();
+    await waitFor(() => expect(screen.getByText(heading)).toBeInTheDocument());
+    downloadSpy.mockResolvedValue();
     await user.click(screen.getByText('Retry download'));
-    expect(props.downloadFiles).toHaveBeenCalled();
-  });
-
-  describe('mapStateToProps', () => {
-    it('should map isFailed from requests selector', () => {
-      const testState = { some: 'test-state' };
-      const mapped = mapStateToProps(testState);
-      expect(selectors.requests.isFailed).toHaveBeenCalledWith(testState, { requestKey: RequestKeys.downloadFiles });
-      expect(mapped.isFailed).toEqual(
-        selectors.requests.isFailed(testState, { requestKey: RequestKeys.downloadFiles }),
-      );
-    });
-
-    it('should map error from requests selector', () => {
-      const testState = { some: 'test-state' };
-      const mapped = mapStateToProps(testState);
-      expect(selectors.requests.error).toHaveBeenCalledWith(testState, { requestKey: RequestKeys.downloadFiles });
-      expect(mapped.error).toEqual(
-        selectors.requests.error(testState, { requestKey: RequestKeys.downloadFiles }),
-      );
-    });
-  });
-
-  describe('mapDispatchToProps', () => {
-    it('should map clearState to actions.requests.clearRequest', () => {
-      expect(mapDispatchToProps.clearState).toEqual(actions.requests.clearRequest);
-    });
-
-    it('should map downloadFiles to thunkActions.download.downloadFiles', () => {
-      expect(mapDispatchToProps.downloadFiles).toEqual(thunkActions.download.downloadFiles);
-    });
+    await waitFor(() => expect(screen.queryByText(heading)).not.toBeInTheDocument());
+    expect(downloadSpy).toHaveBeenCalledTimes(2);
+    expect(downloadSpy).toHaveBeenLastCalledWith({ submissionUUID: 'u1', username: 'user-u1' });
   });
 });

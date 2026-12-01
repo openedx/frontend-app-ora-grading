@@ -1,5 +1,4 @@
 import React from 'react';
-import { useDispatch } from 'react-redux';
 
 import { Card, StatefulButton } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
@@ -20,13 +19,12 @@ const { ButtonStates } = hooks;
  */
 export const Rubric = () => {
   const intl = useIntl();
-  const dispatch = useDispatch();
   const {
     criteria,
     showFooter,
     buttonProps,
     demoAlertProps,
-  } = hooks.rendererHooks({ dispatch });
+  } = hooks.rendererHooks();
   return (
     <>
       <Card className="grading-rubric-card">

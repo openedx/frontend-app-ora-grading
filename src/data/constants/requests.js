@@ -1,24 +1,5 @@
 import { StrictDict } from 'utils';
 
-export const RequestStates = StrictDict({
-  inactive: 'inactive',
-  pending: 'pending',
-  completed: 'completed',
-  failed: 'failed',
-});
-
-export const RequestKeys = StrictDict({
-  batchUnlock: 'batchUnlock',
-  downloadFiles: 'downloadFiles',
-  fetchSubmission: 'fetchSubmission',
-  fetchSubmissionStatus: 'fetchSubmissionStatus',
-  initialize: 'initialize',
-  prefetchNext: 'prefetchNext',
-  prefetchPrev: 'prefetchPrev',
-  setLock: 'setLock',
-  submitGrade: 'submitGrade',
-});
-
 export const ErrorCodes = StrictDict({
   missingParam: 'ERR_MISSING_PARAM',
 });

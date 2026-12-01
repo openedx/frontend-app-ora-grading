@@ -1,93 +1,108 @@
-import React from 'react';
-import { screen } from '@testing-library/react';
-import '@testing-library/jest-dom';
-import { selectors } from 'data/redux';
-import { ErrorStatuses, RequestKeys } from 'data/constants/requests';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { renderWithIntl } from '../../../testUtils';
-import {
-  LockErrors,
-  mapStateToProps,
-} from './LockErrors';
+import api from 'data/services/lms/api';
+import { useGrading, useRequests } from 'data/hooks';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { renderWithProviders } from 'test/renderWithProviders';
 
-jest.mock('data/redux', () => ({
-  selectors: {
-    requests: {
-      errorStatus: jest.fn(),
-      isFailed: jest.fn(),
-    },
-  },
+import { LockErrors } from './LockErrors';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
+const submission = {
+  gradeStatus: gradeStatuses.ungraded,
+  lockStatus: lockStatuses.unlocked,
+  gradeData: null,
+  response: { text: 'response', files: [] },
+};
+const httpError = (status, data = {}) => Object.assign(new Error(), { response: { status, data } });
+const badRequest = 'Invalid request. Please check your input.';
+const contested = 'The lock owned by another user';
+
+const Controls = () => {
+  const { startGrading, next } = useGrading();
+  const { isLoaded } = useRequests().fetchSubmission;
+  return (
+    <>
+      <button type="button" disabled={!isLoaded} onClick={startGrading}>start</button>
+      <button type="button" onClick={next}>next</button>
+    </>
+  );
+};
+
+const renderAndLock = async () => {
+  const user = userEvent.setup();
+  renderWithProviders(<><Controls /><LockErrors /></>, {
+    initializeData: {
+      submissions: {},
+      oraMetadata: { name: 'ora', rubricConfig: { feedback: 'optional', criteria: [] } },
+    },
+    gradingState: { selection: ['u1', 'u2'], activeIndex: 0, showReview: true },
+  });
+  await waitFor(() => expect(screen.getByText('start')).toBeEnabled());
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  await user.click(screen.getByText('start'));
+  return user;
+};
+
 describe('LockErrors component', () => {
-  describe('when not failed', () => {
-    it('renders nothing when isFailed is false', () => {
-      const { container } = renderWithIntl(
-        <LockErrors isFailed={false} />,
-      );
-      expect(container.firstChild).toBeNull();
-    });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    api.fetchSubmission.mockResolvedValue(submission);
   });
 
-  describe('when failed', () => {
-    it('renders bad request error when errorStatus is badRequest', () => {
-      renderWithIntl(
-        <LockErrors
-          isFailed
-          errorStatus={ErrorStatuses.badRequest}
-        />,
-      );
-
-      expect(screen.getByRole('alert')).toBeInTheDocument();
-      const errorMessages = screen.getAllByText('Invalid request. Please check your input.');
-      expect(errorMessages).toHaveLength(2);
-    });
-
-    it('renders conflict error when errorStatus is conflict', () => {
-      renderWithIntl(
-        <LockErrors
-          isFailed
-          errorStatus={ErrorStatuses.conflict}
-        />,
-      );
-
-      expect(screen.getByRole('alert')).toBeInTheDocument();
-      const errorMessages = screen.getAllByText('The lock owned by another user');
-      expect(errorMessages).toHaveLength(2);
-    });
-
-    it('renders bad request error by default when no errorStatus provided', () => {
-      renderWithIntl(
-        <LockErrors isFailed />,
-      );
-
-      expect(screen.getByRole('alert')).toBeInTheDocument();
-      const errorMessages = screen.getAllByText('Invalid request. Please check your input.');
-      expect(errorMessages).toHaveLength(2);
-    });
+  it('renders nothing when the lock succeeds', async () => {
+    api.lockSubmission.mockResolvedValue({ lockStatus: lockStatuses.inProgress });
+    await renderAndLock();
+    await waitFor(() => expect(api.lockSubmission).toHaveBeenCalled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  describe('mapStateToProps', () => {
-    const testState = { some: 'test-state' };
-    const requestKey = RequestKeys.setLock;
+  it('renders the lock error right after a 403, with exactly one lock request', async () => {
+    api.lockSubmission.mockRejectedValue(httpError(403, { lockStatus: lockStatuses.locked }));
+    await renderAndLock();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getAllByText(badRequest)).toHaveLength(2);
+    expect(api.lockSubmission).toHaveBeenCalledTimes(1);
+    expect(api.lockSubmission).toHaveBeenCalledWith('u1');
+  });
 
-    beforeEach(() => {
-      selectors.requests.isFailed.mockReturnValue(true);
-      selectors.requests.errorStatus.mockReturnValue(ErrorStatuses.badRequest);
-    });
+  it('renders the bad request error on a 400', async () => {
+    api.lockSubmission.mockRejectedValue(httpError(400));
+    await renderAndLock();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getAllByText(badRequest)).toHaveLength(2);
+  });
 
-    it('maps isFailed from requests selector', () => {
-      const mapped = mapStateToProps(testState);
+  it('renders the contested error on a 409', async () => {
+    api.lockSubmission.mockRejectedValue(httpError(409));
+    await renderAndLock();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getAllByText(contested)).toHaveLength(2);
+  });
 
-      expect(selectors.requests.isFailed).toHaveBeenCalledWith(testState, { requestKey });
-      expect(mapped.isFailed).toBe(true);
-    });
+  it('renders the bad request error by default when there is no error status', async () => {
+    api.lockSubmission.mockRejectedValue(new Error('Network Error'));
+    await renderAndLock();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(screen.getAllByText(badRequest)).toHaveLength(2);
+  });
 
-    it('maps errorStatus from requests selector', () => {
-      const mapped = mapStateToProps(testState);
-
-      expect(selectors.requests.errorStatus).toHaveBeenCalledWith(testState, { requestKey });
-      expect(mapped.errorStatus).toBe(ErrorStatuses.badRequest);
-    });
+  it('stays visible while stepping to the next submission', async () => {
+    api.lockSubmission.mockRejectedValue(httpError(403, { lockStatus: lockStatuses.locked }));
+    const user = await renderAndLock();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    await user.click(screen.getByText('next'));
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalledWith('u2'));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });

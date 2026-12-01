@@ -1,137 +1,172 @@
-import { useSelector } from 'react-redux';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
-import { keyStore } from 'utils';
-import { selectors, thunkActions } from 'data/redux';
-import { RequestKeys } from 'data/constants/requests';
+import api from 'data/services/lms/api';
+import { useGrading } from 'data/hooks';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { createWrapper } from 'test/renderWithProviders';
 
-import { MockUseState } from 'testUtils';
 import * as hooks from './hooks';
 
-jest.mock('data/redux', () => ({
-  selectors: {
-    app: {
-      rubric: { criteriaIndices: (args) => ({ criteriaIndices: args }) },
-    },
-    grading: {
-      selected: { isGrading: (args) => ({ isGrading: args }) },
-    },
-    requests: {
-      isCompleted: (...args) => ({ isCompleted: args }),
-      isPending: (...args) => ({ isPending: args }),
-    },
-  },
-  thunkActions: {
-    grading: {
-      submitGrade: (args) => ({ submitGrade: args }),
-    },
-  },
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
-const state = new MockUseState(hooks);
-const hookKeys = keyStore(hooks);
-const testState = { my: 'test-state' };
-const dispatch = jest.fn();
-let hook;
+const submissionUUID = 'submission-uuid';
+const rubricConfig = {
+  feedback: 'optional',
+  feedbackPrompt: 'Overall prompt',
+  criteria: [
+    {
+      orderNum: 0, name: 'c0', feedback: 'optional', options: [{ name: 'a', label: 'A', points: 1 }],
+    },
+    {
+      orderNum: 1, name: 'c1', feedback: 'optional', options: [{ name: 'b', label: 'B', points: 1 }],
+    },
+    {
+      orderNum: 2, name: 'c2', feedback: 'optional', options: [{ name: 'c', label: 'C', points: 1 }],
+    },
+  ],
+};
+const makeInitializeData = (isEnabled = true) => ({
+  isEnabled,
+  courseMetadata: { courseId: 'course-id' },
+  oraMetadata: {
+    name: 'ora', type: 'individual', prompts: [], rubricConfig,
+  },
+  submissions: { [submissionUUID]: { submissionUUID, username: 'user' } },
+});
+const draft = {
+  overallFeedback: 'overall',
+  criteria: rubricConfig.criteria.map(({ name, orderNum, options }) => ({
+    name, orderNum, feedback: '', selectedOption: options[0].name,
+  })),
+};
+const gradingState = {
+  selection: [submissionUUID],
+  activeIndex: 0,
+  showReview: true,
+  gradingData: { [submissionUUID]: draft },
+};
+const inProgress = {
+  lockStatus: lockStatuses.inProgress,
+  gradeStatus: gradeStatuses.ungraded,
+  gradeData: {},
+};
+const unlocked = {
+  lockStatus: lockStatuses.unlocked,
+  gradeStatus: gradeStatuses.ungraded,
+  gradeData: {},
+};
+
+const renderRubricHooks = ({ isEnabled = true, submission = inProgress } = {}) => {
+  const { wrapper } = createWrapper({
+    initializeData: makeInitializeData(isEnabled),
+    submissions: { [submissionUUID]: submission },
+    gradingState,
+  });
+  return renderHook(() => ({ hook: hooks.rendererHooks(), grading: useGrading() }), { wrapper });
+};
 
 describe('Rubric hooks', () => {
-  beforeEach(jest.clearAllMocks);
-  describe('state hooks', () => {
-    state.testGetter(state.keys.showDemoAlert);
+  beforeEach(() => {
+    jest.clearAllMocks();
   });
-  describe('non-state hooks', () => {
-    beforeEach(state.mock);
-    afterEach(state.restore);
-    describe('redux values', () => {
-      beforeEach(() => { hook = hooks.reduxValues(); });
-      test('loads gradeIsPending from isPending requests selector on submitGrade request', () => {
-        expect(hook.gradeIsPending.useSelector(testState)).toEqual(
-          selectors.requests.isPending(testState, { requestKey: RequestKeys.submitGrade }),
-        );
+
+  describe('rendererHooks', () => {
+    describe('criteria', () => {
+      it('maps the rubric criteria indices to criterion props with isGrading', () => {
+        const { result } = renderRubricHooks();
+        expect(result.current.hook.criteria).toEqual([0, 1, 2].map((index) => ({
+          isGrading: true,
+          key: index,
+          orderNum: index,
+        })));
       });
-      test('loads criteriaIndices from rubric selector', () => {
-        expect(hook.criteriaIndices).toEqual(useSelector(selectors.app.rubric.criteriaIndices));
-      });
-      test('loads isCompleted from requests selector on submitGrade request', () => {
-        expect(hook.isCompleted.useSelector(testState)).toEqual(
-          selectors.requests.isCompleted(testState, { requestKey: RequestKeys.submitGrade }),
-        );
-      });
-      test('loads isEnabled from app selector', () => {
-        expect(hook.isEnabled).toEqual(useSelector(selectors.app.isEnabled));
-      });
-      test('loads isGrading from grading selector for selected submission', () => {
-        expect(hook.isGrading).toEqual(useSelector(selectors.grading.selected.isGrading));
-      });
-      test('loads lockIsPending from isPending requests selector on setLock request', () => {
-        expect(hook.lockIsPending.useSelector(testState)).toEqual(
-          selectors.requests.isPending(testState, { requestKey: RequestKeys.setLock }),
-        );
+      it('passes isGrading false when not grading', () => {
+        const { result } = renderRubricHooks({ submission: unlocked });
+        expect(result.current.hook.criteria.map(({ isGrading }) => isGrading))
+          .toEqual([false, false, false]);
       });
     });
-    describe('rendererHooks', () => {
-      const reduxValues = {
-        criteriaIndices: [0, 1, 2, 3, 4],
-        isGrading: false,
-        isCompleted: false,
-        gradeIsPending: false,
-        lockIsPending: false,
-        isEnabled: true,
-      };
 
-      const mockHook = (values) => {
-        jest.spyOn(hooks, hookKeys.reduxValues).mockReturnValueOnce({
-          ...reduxValues,
-          ...values,
+    describe('showFooter', () => {
+      it('is false when neither grading nor completed', () => {
+        const { result } = renderRubricHooks({ submission: unlocked });
+        expect(result.current.hook.showFooter).toEqual(false);
+      });
+      it('is true while grading', () => {
+        const { result } = renderRubricHooks();
+        expect(result.current.hook.showFooter).toEqual(true);
+      });
+      it('is true once the grade is submitted', async () => {
+        api.updateGrade.mockResolvedValue({ ...unlocked, gradeStatus: gradeStatuses.graded });
+        const { result } = renderRubricHooks();
+        act(() => { result.current.hook.buttonProps.onClick(); });
+        await waitFor(() => expect(result.current.hook.buttonProps.state)
+          .toEqual(hooks.ButtonStates.complete));
+        expect(result.current.grading.requests.submitGrade.isSuccess).toEqual(true);
+        expect(result.current.hook.showFooter).toEqual(true);
+      });
+    });
+
+    describe('buttonProps', () => {
+      it('disables the pending and complete states', () => {
+        const { result } = renderRubricHooks();
+        expect(result.current.hook.buttonProps.disabledStates).toEqual([
+          hooks.ButtonStates.pending,
+          hooks.ButtonStates.complete,
+        ]);
+      });
+      it('starts in the default state', () => {
+        const { result } = renderRubricHooks();
+        expect(result.current.hook.buttonProps.state).toEqual(hooks.ButtonStates.default);
+      });
+      it('is pending while the grade request is pending', async () => {
+        api.updateGrade.mockReturnValue(new Promise(() => {}));
+        const { result } = renderRubricHooks();
+        act(() => { result.current.hook.buttonProps.onClick(); });
+        await waitFor(() => expect(result.current.hook.buttonProps.state)
+          .toEqual(hooks.ButtonStates.pending));
+      });
+      it('is pending while the lock request is pending', async () => {
+        api.unlockSubmission.mockReturnValue(new Promise(() => {}));
+        const { result } = renderRubricHooks();
+        act(() => { result.current.grading.cancelGrading(); });
+        await waitFor(() => expect(result.current.hook.buttonProps.state)
+          .toEqual(hooks.ButtonStates.pending));
+      });
+      describe('onClick', () => {
+        it('shows the demo alert and submits nothing if the app is not enabled', () => {
+          const { result } = renderRubricHooks({ isEnabled: false });
+          expect(result.current.hook.demoAlertProps.isOpen).toEqual(false);
+          act(() => { result.current.hook.buttonProps.onClick(); });
+          expect(result.current.hook.demoAlertProps.isOpen).toEqual(true);
+          expect(api.updateGrade).not.toHaveBeenCalled();
         });
-        hook = hooks.rendererHooks({ dispatch });
-      };
-      describe('criteria', () => {
-        it('maps criteria indices from redux to an object with isGrading value', () => {
-          const testIsGrading = 'test-is-grading';
-          mockHook({ isGrading: testIsGrading });
-          expect(hook.criteria).toEqual(reduxValues.criteriaIndices.map(index => ({
-            isGrading: testIsGrading,
-            orderNum: index,
-            key: index,
-          })));
+        it('submits the grade if the app is enabled', async () => {
+          api.updateGrade.mockResolvedValue({ ...unlocked, gradeStatus: gradeStatuses.graded });
+          const { result } = renderRubricHooks();
+          act(() => { result.current.hook.buttonProps.onClick(); });
+          await waitFor(() => expect(api.updateGrade).toHaveBeenCalledTimes(1));
+          expect(api.updateGrade).toHaveBeenCalledWith(submissionUUID, { ...draft, showValidation: false });
+          expect(result.current.hook.demoAlertProps.isOpen).toEqual(false);
         });
       });
-      it('shows footer is grading or completed', () => {
-        mockHook({});
-        expect(hook.showFooter).toEqual(false);
-        mockHook({ isGrading: true });
-        expect(hook.showFooter).toEqual(true);
-        mockHook({ isCompleted: true });
-        expect(hook.showFooter).toEqual(true);
-      });
-      describe('buttonProps', () => {
-        describe('onClick', () => {
-          it('shows demo alert if app is not enabled', () => {
-            mockHook({ isEnabled: false });
-            hook.buttonProps.onClick();
-            expect(state.setState.showDemoAlert).toHaveBeenCalledWith(true);
-          });
-          it('submits grade if app is enabled', () => {
-            mockHook({});
-            hook.buttonProps.onClick();
-            expect(dispatch).toHaveBeenCalledWith(thunkActions.grading.submitGrade());
-          });
-        });
-      });
-      describe('demoAlertProps', () => {
-        test('open linked to showDemoAlert state', () => {
-          mockHook({});
-          expect(hook.demoAlertProps.isOpen).toEqual(state.stateVals.showDemoAlert);
-          expect(hook.demoAlertProps.isOpen).toEqual(false);
-          state.mockVal(state.keys.showDemoAlert, true);
-          mockHook({});
-          expect(hook.demoAlertProps.isOpen).toEqual(true);
-        });
-        test('on close, hides demo alert', () => {
-          mockHook({});
-          hook.demoAlertProps.onClose();
-          expect(state.setState.showDemoAlert).toHaveBeenCalledWith(false);
-        });
+    });
+
+    describe('demoAlertProps', () => {
+      it('on close, hides the demo alert', () => {
+        const { result } = renderRubricHooks({ isEnabled: false });
+        act(() => { result.current.hook.buttonProps.onClick(); });
+        expect(result.current.hook.demoAlertProps.isOpen).toEqual(true);
+        act(() => { result.current.hook.demoAlertProps.onClose(); });
+        expect(result.current.hook.demoAlertProps.isOpen).toEqual(false);
       });
     });
   });

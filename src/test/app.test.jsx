@@ -1,35 +1,49 @@
-/* eslint-disable */
+/* eslint-disable import/no-extraneous-dependencies */
 import React from 'react';
-import * as redux from 'redux';
-import { Provider } from 'react-redux';
 import {
   act,
   render,
+  screen,
   waitFor,
   within,
-  prettyDOM,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-
-import thunk from 'redux-thunk';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { IntlProvider } from '@edx/frontend-platform/i18n';
 
-import urls from 'data/services/lms/urls';
-import { ErrorStatuses, RequestKeys, RequestStates } from 'data/constants/requests';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import fakeData from 'data/services/lms/fakeData';
 import api from 'data/services/lms/api';
-import reducers from 'data/redux';
-import messages from 'i18n';
-import { selectors } from 'data/redux';
+import urls from 'data/services/lms/urls';
+import fakeData from 'data/services/lms/fakeData';
+import lmsMessages from 'data/services/lms/messages';
+import { ErrorStatuses } from 'data/constants/requests';
+import { queryKeys } from 'data/queryKeys';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import listViewMessages from 'containers/ListView/messages';
+import reviewModalMessages from 'containers/ReviewModal/messages';
+import closeConfirmMessages from 'containers/ReviewModal/components/messages';
+import reviewErrorMessages from 'containers/ReviewModal/ReviewErrors/messages';
+import reviewActionsMessages from 'containers/ReviewActions/messages';
+import reviewActionsComponentsMessages from 'containers/ReviewActions/components/messages';
+import rubricMessages from 'containers/Rubric/messages';
+import { createQueryClient } from 'test/renderWithProviders';
 
 import App from 'App';
-import Inspector from './inspector';
-import appMessages from './messages';
 
-jest.unmock('react-redux');
+/**
+ * Integration tests: the real App, GradingProvider and containers, with only the LMS API
+ * (data/services/lms/api) mocked, backed by a small in-memory "server" built from fakeData.
+ */
 
-jest.unmock('hooks');
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
+  fetchSubmissionStatus: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  updateGrade: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+}));
 
 jest.mock('@edx/frontend-platform/auth', () => ({
   getAuthenticatedHttpClient: jest.fn(),
@@ -38,6 +52,10 @@ jest.mock('@edx/frontend-platform/auth', () => ({
 
 jest.mock('@edx/frontend-component-header', () => ({
   LearningHeader: () => 'Header',
+}));
+
+jest.mock('@edx/frontend-component-footer', () => ({
+  FooterSlot: () => 'Footer',
 }));
 
 jest.mock('react-pdf', () => ({
@@ -51,459 +69,476 @@ jest.mock('react-pdf', () => ({
   pdfjs: { GlobalWorkerOptions: {} },
 }));
 
-const configureStore = () => redux.createStore(
-  reducers,
-  redux.compose(redux.applyMiddleware(thunk)),
-);
-
-let el;
-let store;
-let state;
-let retryLink;
-let inspector;
-
 const { rubricConfig } = fakeData.oraMetadata;
+const submissionUUIDs = [0, 1, 2, 3, 4].map(fakeData.ids.submissionUUID);
 
-/**
- * Simple wrapper for updating the top-level state variable, that also returns the new value
- * @return {obj} - current redux store state
- */
-const getState = () => {
-  state = store.getState();
-  return state;
+const initializeData = {
+  isEnabled: true,
+  oraMetadata: fakeData.oraMetadata,
+  courseMetadata: fakeData.courseMetadata,
+  submissions: fakeData.submissions,
 };
 
-/** Fake Data for quick access */
-const submissionUUIDs = [
-  fakeData.ids.submissionUUID(0),
-  fakeData.ids.submissionUUID(1),
-  fakeData.ids.submissionUUID(2),
-  fakeData.ids.submissionUUID(3),
-  fakeData.ids.submissionUUID(4),
-];
-const submissions = submissionUUIDs.map(id => fakeData.mockSubmission(id));
+const httpError = (status, data) => Object.assign(new Error(`HTTP ${status}`), {
+  response: { status, data },
+});
+
+const deferred = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+};
 
 /**
- * Object to be filled with resolve/reject functions for all controlled network comm channels
+ * In-memory server state: one entry per submission, seeded from fakeData and updated by the
+ * lock, unlock and grade calls, so refetches see what earlier calls did.
  */
-const resolveFns = {};
-/**
- * Mock the api with jest functions that can be tested against.
- */
-const mockNetworkError = (reject) => () => reject(new Error({
-  response: { status: ErrorStatuses.badRequest },
-}));
-
-const mockForbiddenError = (reject) => () => reject(new Error({
-  response: { status: ErrorStatuses.forbidden },
-}));
+let server;
+const serverSubmission = (submissionUUID) => {
+  if (!server[submissionUUID]) {
+    server[submissionUUID] = fakeData.mockSubmission(submissionUUID);
+  }
+  return server[submissionUUID];
+};
 
 const mockApi = () => {
-  api.initializeApp = jest.fn(() => new Promise(
-    (resolve, reject) => {
-      resolveFns.init = {
-        success: () => resolve({
-          isEnabled: true,
-          oraMetadata: fakeData.oraMetadata,
-          courseMetadata: fakeData.courseMetadata,
-          submissions: fakeData.submissions,
-        }),
-        networkError: mockNetworkError(reject),
-      };
-    },
-  ));
-  api.fetchSubmission = jest.fn((submissionUUID) => new Promise(
-    (resolve, reject) => {
-      resolveFns.fetch = {
-        success: () => resolve(fakeData.mockSubmission(submissionUUID)),
-        networkError: mockNetworkError(reject),
-      };
-    },
-  ));
-  api.fetchSubmissionStatus = jest.fn((submissionUUID) => Promise.resolve(
-    fakeData.mockSubmissionStatus(submissionUUID)
-  ));
-  api.lockSubmission = jest.fn(() => new Promise(
-    (resolve, reject) => {
-      resolveFns.lock = {
-        success: () => resolve({ lockStatus: lockStatuses.inProgress }),
-        networkError: mockForbiddenError(reject),
-      };
-    },
-  ));
-  api.unlockSubmission = jest.fn(() => new Promise(
-    (resolve, reject) => {
-      resolveFns.unlock = {
-        success: () => resolve({ lockStatus: lockStatuses.unlocked }),
-        networkError: mockNetworkError(reject),
-      };
-    },
-  ));
-  api.updateGrade = jest.fn((uuid, gradeData) => new Promise(
-    (resolve, reject) => {
-      resolveFns.updateGrade = {
-        success: () => resolve({
-          gradeData,
-          gradeStatus: gradeStatuses.graded,
-          lockStatus: lockStatuses.unlocked,
-        }),
-        networkError: mockNetworkError(reject),
-      };
-    },
-  ));
+  server = {};
+  api.initializeApp.mockImplementation(() => Promise.resolve(initializeData));
+  api.fetchSubmission.mockImplementation(
+    (submissionUUID) => Promise.resolve({ ...serverSubmission(submissionUUID) }),
+  );
+  api.lockSubmission.mockImplementation((submissionUUID) => {
+    serverSubmission(submissionUUID).lockStatus = lockStatuses.inProgress;
+    return Promise.resolve({ lockStatus: lockStatuses.inProgress });
+  });
+  api.unlockSubmission.mockImplementation((submissionUUID) => {
+    serverSubmission(submissionUUID).lockStatus = lockStatuses.unlocked;
+    return Promise.resolve({ lockStatus: lockStatuses.unlocked });
+  });
+  api.updateGrade.mockImplementation((submissionUUID, gradeData) => {
+    const result = {
+      gradeData,
+      gradeStatus: gradeStatuses.graded,
+      lockStatus: lockStatuses.unlocked,
+    };
+    Object.assign(serverSubmission(submissionUUID), result);
+    return Promise.resolve(result);
+  });
+  api.batchUnlockSubmissions.mockImplementation(() => Promise.resolve({}));
 };
 
-/**
- * load and configure the store, render the element, and populate the top-level state object
- */
-const renderEl = async () => {
-  store = configureStore();
-  el = await render(
-    <IntlProvider locale='en' messages={messages.en}>
-      <Provider store={store}>
+/*************************************************
+ * Rendering and element access
+ *************************************************/
+
+let user;
+
+let queryClient;
+
+const renderApp = () => {
+  queryClient = createQueryClient();
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <IntlProvider locale="en" messages={{}}>
         <App />
-      </Provider>
-    </IntlProvider>,
+      </IntlProvider>
+    </QueryClientProvider>,
   );
-  getState();
 };
 
-/**
- * resolve the initalization promise, and update state object
- */
-const initialize = async () => {
-  resolveFns.init.success();
-  await inspector.find.listView.viewAllResponsesBtn();
-  getState();
+const dialog = () => within(screen.getByRole('dialog'));
+const nextNav = () => dialog().getByLabelText(reviewActionsComponentsMessages.loadNext.defaultMessage);
+const prevNav = () => dialog().getByLabelText(
+  reviewActionsComponentsMessages.loadPrevious.defaultMessage,
+);
+const statusText = (index) => {
+  const { gradeStatus, lockStatus } = fakeData.mockSubmission(submissionUUIDs[index]);
+  return lmsMessages[lockStatus === lockStatuses.unlocked ? gradeStatus : lockStatus]
+    .defaultMessage;
 };
+const reviewLoading = () => screen.queryByText(reviewModalMessages.loadingResponse.defaultMessage);
+const listLoading = () => screen.queryByText(listViewMessages.loadingResponses.defaultMessage);
 
-/**
- * Select the first 5 entries in the table and click the 'View Selected Responses' button
- * Wait for the review page to show and update the top-level state object.
- */
-const makeTableSelections = async () => {
-  [0, 1, 2, 3, 4].forEach(
-    index => userEvent.click(inspector.listView.listCheckbox(index))
+const criterionOption = (criterionIndex, optionIndex) => {
+  const criterion = rubricConfig.criteria[criterionIndex];
+  return screen.getByRole('dialog').querySelector(
+    `input[name="${criterion.name}"][value="${criterion.options[optionIndex].name}"]`,
   );
-
-  await inspector.find.listView.selectedBtn(5);
-  await userEvent.click(inspector.listView.selectedBtn(5));
-  // wait for navigation, which will show while request is pending
-  try {
-    await inspector.find.review.prevNav();
-  } catch (e) {
-    throw(e);
-  }
-  getState();
 };
-
-const waitForEqual = async (valFn, expected, key) => waitFor(() => {
-  expect(valFn(), `${key} is expected to equal ${expected}`).toEqual(expected);
-});
-const waitForRequestStatus = (key, status) => waitForEqual(
-  () => getState().requests[key].status,
-  status,
-  key,
+const criterionFeedback = (index) => dialog().getAllByTestId('criterion-feedback-input')[index];
+// The only rubric textarea that is not a criterion's.
+const overallFeedbackInput = () => screen.getByRole('dialog').querySelector(
+  'textarea:not([data-testid="criterion-feedback-input"])',
 );
 
-describe('ESG app integration tests', () => {
-  beforeEach(async () => {
+/*************************************************
+ * Flows
+ *************************************************/
+
+const waitForList = async () => {
+  await screen.findByText(listViewMessages.viewAllResponses.defaultMessage);
+};
+
+/** Selects the first 5 rows and opens them for review. */
+const openSelection = async () => {
+  const rows = screen.getByRole('table').querySelectorAll('tbody tr');
+  for (let i = 0; i < 5; i++) {
+    // eslint-disable-next-line no-await-in-loop
+    await user.click(within(rows.item(i)).getByTitle('Toggle Row Selected'));
+  }
+  await user.click(screen.getByText('View selected responses (5)'));
+  await screen.findByRole('dialog');
+};
+
+/** Waits for the active submission to finish loading. */
+const waitForSubmission = async (index) => {
+  await waitFor(() => expect(reviewLoading()).not.toBeInTheDocument());
+  expect(dialog().getByText(fakeData.ids.username(index))).toBeVisible();
+};
+
+const startGrading = async () => {
+  await user.click(
+    await dialog().findByText(reviewActionsComponentsMessages.startGrading.defaultMessage),
+  );
+};
+
+const selectedOptions = [1, 2];
+const feedback = ['feedback 0', 'feedback 1'];
+const overallFeedback = 'some overall feedback';
+
+const fillRubric = async () => {
+  await user.click(criterionOption(0, selectedOptions[0]));
+  await user.type(criterionFeedback(0), feedback[0]);
+  await user.click(criterionOption(1, selectedOptions[1]));
+  await user.type(criterionFeedback(1), feedback[1]);
+  await user.type(overallFeedbackInput(), overallFeedback);
+};
+
+const expectRubricFilled = () => {
+  expect(criterionOption(0, selectedOptions[0])).toBeChecked();
+  expect(criterionOption(1, selectedOptions[1])).toBeChecked();
+  expect(criterionFeedback(0)).toHaveValue(feedback[0]);
+  expect(criterionFeedback(1)).toHaveValue(feedback[1]);
+  expect(overallFeedbackInput()).toHaveValue(overallFeedback);
+};
+
+const expectedGradeData = () => expect.objectContaining({
+  overallFeedback,
+  criteria: [
+    expect.objectContaining({
+      selectedOption: rubricConfig.criteria[0].options[selectedOptions[0]].name,
+      feedback: feedback[0],
+    }),
+    expect.objectContaining({
+      selectedOption: rubricConfig.criteria[1].options[selectedOptions[1]].name,
+      feedback: feedback[1],
+    }),
+  ],
+});
+
+describe('ORA grading app integration tests', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
     mockApi();
-    await renderEl();
-    inspector = new Inspector(el);
+    user = userEvent.setup();
   });
 
-  test('initialization', async () => {
-    const verifyInitialState = async () => {
-      await waitForRequestStatus(RequestKeys.initialize, RequestStates.pending);
-      const testInitialState = (key) => expect(
-        state[key],
-        `${key} store should have its configured initial state`,
-      ).toEqual(
-        jest.requireActual(`data/redux/${key}/reducer`).initialState,
-      );
-      testInitialState('app');
-      testInitialState('submissions');
-      testInitialState('grading');
-      expect(
-        inspector.listView.loadingResponses(),
-        'Loading Responses pending state text should be displayed in the ListView',
-      ).toBeVisible();
-    }
-    await verifyInitialState();
+  test('initialization: loading, failure, reload and success', async () => {
+    const firstLoad = deferred();
+    api.initializeApp.mockReturnValueOnce(firstLoad.promise);
+    renderApp();
 
-    // initialization network error
-    const forceAndVerifyInitNetworkError = async () => {
-      resolveFns.init.networkError();
-      await waitForRequestStatus(RequestKeys.initialize, RequestStates.failed);
-      expect(
-        await inspector.find.listView.loadErrorHeading(),
-        'List Error should be available (by heading component)',
-      ).toBeVisible();
-      const backLink = inspector.listView.backLink();
-      expect(
-        backLink.href,
-        'Back to responses button href should link to urls.openResponse(courseId)',
-      ).toEqual(urls.openResponse(getState().app.courseMetadata.courseId));
-    };
-    await forceAndVerifyInitNetworkError();
+    expect(listLoading()).toBeVisible();
+    expect(api.initializeApp).toHaveBeenCalledTimes(1);
 
-    // initialization retry/pending
-    retryLink = inspector.listView.reloadBtn();
-    await userEvent.click(retryLink);
-    await waitForRequestStatus(RequestKeys.initialize, RequestStates.pending);
+    await act(async () => { firstLoad.reject(httpError(ErrorStatuses.badRequest)); });
+    expect(
+      await screen.findByText(listViewMessages.loadErrorHeading.defaultMessage),
+    ).toBeVisible();
+    expect(
+      screen.getByText(listViewMessages.backToResponsesLowercase.defaultMessage).closest('a'),
+    ).toHaveAttribute('href', urls.openResponse(''));
+    expect(api.initializeApp).toHaveBeenCalledTimes(1);
 
-    // initialization success
-    const forceAndVerifyInitSuccess = async () => {
-      await initialize();
-      // resolveFns.init.success();
-      await waitForRequestStatus(RequestKeys.initialize, RequestStates.completed);
-      expect(
-        state.app.courseMetadata,
-        'Course metadata in redux should be populated with fake data',
-      ).toEqual(fakeData.courseMetadata);
-      expect(
-        state.app.oraMetadata,
-        'ORA metadata in redux should be populated with fake data',
-      ).toEqual(fakeData.oraMetadata);
-      expect(
-        state.submissions.allSubmissions,
-        'submissions data in redux should be populated with fake data',
-      ).toEqual(fakeData.submissions);
-    };
-    await forceAndVerifyInitSuccess();
+    const retry = deferred();
+    api.initializeApp.mockReturnValueOnce(retry.promise);
+    await user.click(screen.getByText(listViewMessages.reloadSubmissions.defaultMessage));
+    await waitFor(() => expect(listLoading()).toBeVisible());
+    expect(api.initializeApp).toHaveBeenCalledTimes(2);
 
-    await makeTableSelections();
-    await waitForRequestStatus(RequestKeys.fetchSubmission, RequestStates.pending);
+    await act(async () => { retry.resolve(initializeData); });
+    await waitForList();
+    expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(10);
+    expect(screen.getByText(fakeData.ids.username(0))).toBeVisible();
+    expect(api.initializeApp).toHaveBeenCalledTimes(2);
   });
 
-  describe('initialized', () => {
+  describe('with the list loaded', () => {
     beforeEach(async () => {
-      await initialize();
-      await waitForRequestStatus(RequestKeys.initialize, RequestStates.completed);
-      await makeTableSelections();
-      await waitForRequestStatus(RequestKeys.fetchSubmission, RequestStates.pending);
+      renderApp();
+      await waitForList();
     });
 
-    test('initial review state', async () => {
-      // Make table selection and load Review pane
+    test('opening a selection shows the review, with navigation blocked while loading', async () => {
+      const fetch = deferred();
+      api.fetchSubmission.mockReturnValueOnce(fetch.promise);
+      await openSelection();
+
+      expect(api.fetchSubmission).toHaveBeenCalledTimes(1);
+      expect(api.fetchSubmission).toHaveBeenCalledWith(submissionUUIDs[0]);
+      expect(dialog().getByText(fakeData.ids.username(0))).toBeVisible();
+      expect(reviewLoading()).toBeVisible();
+      expect(nextNav()).toBeDisabled();
+      expect(prevNav()).toBeDisabled();
+
+      await act(async () => { fetch.resolve(fakeData.mockSubmission(submissionUUIDs[0])); });
+      await waitForSubmission(0);
+      expect(dialog().getByText(statusText(0))).toBeVisible();
+      expect(nextNav()).toBeEnabled();
+      expect(prevNav()).toBeDisabled();
+    });
+
+    test('a failed submission fetch shows an error, and reloads on retry', async () => {
+      api.fetchSubmission.mockRejectedValueOnce(httpError(ErrorStatuses.badRequest));
+      await openSelection();
+
       expect(
-        state.grading.selection,
-        'submission IDs should be loaded',
-      ).toEqual(submissionUUIDs);
-      expect(state.app.showReview, 'app store should have showReview: true').toEqual(true);
-      expect(inspector.review.username(0), 'username should be visible').toBeVisible();
-      const nextNav = inspector.review.nextNav();
-      const prevNav = inspector.review.prevNav();
-      expect(nextNav, 'next nav should be displayed').toBeVisible();
-      expect(nextNav, 'next nav should be disabled').toHaveAttribute('disabled');
-      expect(prevNav, 'prev nav should be displayed').toBeVisible();
-      expect(prevNav, 'prev nav should be disabled').toHaveAttribute('disabled');
-      expect(
-        inspector.review.loadingResponse(),
-        'Loading Responses pending state text should be displayed in the ReviewModal',
+        await dialog().findByText(reviewErrorMessages.loadErrorHeading.defaultMessage),
       ).toBeVisible();
-    });
+      expect(api.fetchSubmission).toHaveBeenCalledTimes(1);
 
-    test('fetch network error and retry', async () => {
-      await resolveFns.fetch.networkError();
-      await waitForRequestStatus(RequestKeys.fetchSubmission, RequestStates.failed);
+      await user.click(dialog().getByText(reviewErrorMessages.reloadSubmission.defaultMessage));
+      await waitForSubmission(0);
+      expect(api.fetchSubmission).toHaveBeenCalledTimes(2);
       expect(
-        await inspector.find.review.loadErrorHeading(),
-        'Load Submission error should be displayed in ReviewModal',
+        dialog().queryByText(reviewErrorMessages.loadErrorHeading.defaultMessage),
+      ).not.toBeInTheDocument();
+    });
+
+    test('a failed list reload after closing the review stays failed, without looping', async () => {
+      await openSelection();
+      await waitForSubmission(0);
+
+      api.initializeApp.mockRejectedValue(httpError(ErrorStatuses.serverError));
+      await user.click(dialog().getAllByRole('button', { name: /close/i })[0]);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+      expect(
+        await screen.findByText(listViewMessages.loadErrorHeading.defaultMessage),
       ).toBeVisible();
-      // fetch: retry and succeed
-      await userEvent.click(inspector.review.retryFetchLink());
-      await waitForRequestStatus(RequestKeys.fetchSubmission, RequestStates.pending);
+      // Give a refetch loop the chance to show itself.
+      await act(() => new Promise((resolve) => { setTimeout(resolve, 50); }));
+      expect(screen.getByText(listViewMessages.loadErrorHeading.defaultMessage)).toBeVisible();
+      expect(api.initializeApp).toHaveBeenCalledTimes(2);
+
+      // The reload button still works.
+      api.initializeApp.mockImplementation(() => Promise.resolve(initializeData));
+      await user.click(screen.getByText(listViewMessages.reloadSubmissions.defaultMessage));
+      await waitForList();
+      expect(api.initializeApp).toHaveBeenCalledTimes(3);
     });
 
-    test('fetch success and nav chain', async () => {
-      let showRubric = false;
-      // fetch: success with chained navigation
-      const verifyFetchSuccess = async (submissionIndex) => {
-        const submissionString = `for submission ${submissionIndex}`;
-        const submission = submissions[submissionIndex];
-        const forceAndVerifyFetchSuccess = async () => {
-          await resolveFns.fetch.success();
-          await waitForRequestStatus(RequestKeys.fetchSubmission, RequestStates.completed);
-          expect(
-            inspector.review.gradingStatus(submission),
-            `Should display current submission grading status ${submissionString}`,
-          ).toBeVisible();
-        };
-        await forceAndVerifyFetchSuccess();
+    test('a failed refetch of a loaded submission stays failed, without looping', async () => {
+      await openSelection();
+      await waitForSubmission(0);
 
-        showRubric = showRubric || selectors.grading.selected.isGrading(getState());
-
-        const verifyRubricVisibility = async () => {
-          getState();
-          expect(
-            state.app.showRubric,
-            `${showRubric ? 'Should' : 'Should not'} show rubric ${submissionString}`,
-          ).toEqual(showRubric);
-          if (showRubric) {
-            expect(
-              inspector.review.hideRubricBtn(),
-              `Hide Rubric button should be visible when rubric is shown ${submissionString}`,
-            ).toBeVisible();
-
-          } else {
-            expect(
-              inspector.review.showRubricBtn(),
-              `Show Rubric button should be visible when rubric is hidden ${submissionString}`,
-            ).toBeVisible();
-          }
-        }
-        await verifyRubricVisibility();
-
-        // loads current submission
-        const testSubmissionGradingState = () => {
-          expect(
-            state.grading.current,
-            `Redux current grading state should load the current submission ${submissionString}`,
-          ).toEqual({
-            submissionUUID: submissionUUIDs[submissionIndex],
-            ...submissions[submissionIndex],
-          });
-        };
-        testSubmissionGradingState();
-
-        const testNavState = () => {
-          const expectDisabled = (getNav, name) => (
-             expect(getNav(), `${name} should be disabled`).toHaveAttribute('disabled')
-          );
-          const expectEnabled = (getNav, name) => (
-             expect(getNav(), `${name} should be enabled`).not.toHaveAttribute('disabled')
-          );
-          (submissionIndex > 0 ? expectEnabled : expectDisabled)(
-            inspector.review.prevNav,
-            'Prev nav',
-          );
-          const hasNext = submissionIndex < submissions.length - 1;
-          (hasNext ? expectEnabled : expectDisabled)(inspector.review.nextNav, 'Next nav');
-        };
-        testNavState();
-      };
-      await verifyFetchSuccess(0);
-      for (let i = 1; i < 5; i++) {
-        await userEvent.click(inspector.review.nextNav());
-        await verifyFetchSuccess(i);
-      }
-      for (let i = 3; i >= 0; i--) {
-        await userEvent.click(inspector.review.prevNav());
-        await verifyFetchSuccess(i);
-      }
-    });
-
-    describe('grading (basic)', () => {
-      beforeEach(async () => {
-        await resolveFns.fetch.success();
-        await waitForRequestStatus(RequestKeys.fetchSubmission, RequestStates.completed);
-        await userEvent.click(await inspector.find.review.startGradingBtn());
+      api.fetchSubmission.mockRejectedValue(httpError(ErrorStatuses.serverError));
+      act(() => {
+        queryClient.invalidateQueries({ queryKey: queryKeys.submission(submissionUUIDs[0]) });
       });
 
-      describe('active grading', () => {
-        beforeEach(async () => {
-          await resolveFns.lock.success();
-        });
+      expect(
+        await dialog().findByText(reviewErrorMessages.loadErrorHeading.defaultMessage),
+      ).toBeVisible();
+      await act(() => new Promise((resolve) => { setTimeout(resolve, 50); }));
+      expect(dialog().getByText(reviewErrorMessages.loadErrorHeading.defaultMessage)).toBeVisible();
+      expect(api.fetchSubmission).toHaveBeenCalledTimes(2);
 
-        const selectedOptions = [1, 2];
-        const feedback = ['feedback 0', 'feedback 1'];
-        const overallFeedback = 'some overall feedback';
+      // The reload button still works.
+      api.fetchSubmission.mockImplementation(
+        (submissionUUID) => Promise.resolve({ ...serverSubmission(submissionUUID) }),
+      );
+      await user.click(dialog().getByText(reviewErrorMessages.reloadSubmission.defaultMessage));
+      await waitForSubmission(0);
+      expect(api.fetchSubmission).toHaveBeenCalledTimes(3);
+    });
 
-        // Set basic grade and feedback
-        const setGrade = async () => {
-          const {
-            criterionOption,
-            criterionFeedback,
-            feedbackInput,
-          } = inspector.review.rubric;
-          const options = [
-            criterionOption(0, selectedOptions[0]),
-            criterionOption(1, selectedOptions[1]),
-          ];
-          await userEvent.click(options[0]);
-          await userEvent.type(criterionFeedback(0), feedback[0]);
-          await userEvent.click(options[1]);
-          await userEvent.type(criterionFeedback(1), feedback[1]);
-          await userEvent.type(inspector.review.rubric.feedbackInput(), overallFeedback);
-          return;
-        };
+    test('stepping next through the selection and back, one fetch per step', async () => {
+      await openSelection();
+      let showRubric = false;
+      const verifyStep = async (index) => {
+        await waitForSubmission(index);
+        expect(api.fetchSubmission).toHaveBeenLastCalledWith(submissionUUIDs[index]);
+        expect(dialog().getByText(statusText(index))).toBeVisible();
+        // A submission already in progress shows the rubric, which then stays shown.
+        const { lockStatus } = fakeData.mockSubmission(submissionUUIDs[index]);
+        showRubric = showRubric || lockStatus === lockStatuses.inProgress;
+        const rubricButton = showRubric
+          ? reviewActionsMessages.hideRubric
+          : reviewActionsMessages.showRubric;
+        expect(dialog().getByText(rubricButton.defaultMessage)).toBeVisible();
+        expect(dialog().queryByText(rubricMessages.rubric.defaultMessage) !== null)
+          .toEqual(showRubric);
+        if (index > 0) { expect(prevNav()).toBeEnabled(); } else { expect(prevNav()).toBeDisabled(); }
+        if (index < 4) { expect(nextNav()).toBeEnabled(); } else { expect(nextNav()).toBeDisabled(); }
+      };
 
-        // Verify active-grading state
-        const checkGradingState = (submissionUUID=submissionUUIDs[0]) => {
-          const entry = getState().grading.gradingData[submissionUUID];
-          const checkCriteria = (index) => {
-            const criterion = entry.criteria[index];
-            const selected = rubricConfig.criteria[index].options[selectedOptions[index]].name;
-            expect(criterion.selectedOption).toEqual(selected);
-            expect(criterion.feedback).toEqual(feedback[index]);
-          }
-          [0, 1].forEach(checkCriteria);
-          expect(entry.overallFeedback).toEqual(overallFeedback);
-        }
+      await verifyStep(0);
+      for (let i = 1; i < 5; i++) {
+        // eslint-disable-next-line no-await-in-loop
+        await user.click(nextNav());
+        // eslint-disable-next-line no-await-in-loop
+        await verifyStep(i);
+      }
+      for (let i = 3; i >= 0; i--) {
+        // eslint-disable-next-line no-await-in-loop
+        await user.click(prevNav());
+        // eslint-disable-next-line no-await-in-loop
+        await verifyStep(i);
+      }
+      expect(api.fetchSubmission).toHaveBeenCalledTimes(9);
+    });
 
-        // Verify after-submission-success grade state
-        const checkGradeSuccess = () => {
-          const { gradeData, current } = getState().grading;
-          const entry = gradeData[submissionUUIDs[0]];
-          const checkCriteria = (index) => {
-            const criterion = entry.criteria[index];
-            const rubricOptions = rubricConfig.criteria[index].options;
-            expect(criterion.selectedOption).toEqual(rubricOptions[selectedOptions[index]].name);
-            expect(criterion.feedback).toEqual(feedback[index]);
-          }
-          [0, 1].forEach(checkCriteria);
-          expect(entry.overallFeedback).toEqual(overallFeedback);
-          expect(current.gradeStatus).toEqual(gradeStatuses.graded);
-          expect(current.lockStatus).toEqual(lockStatuses.unlocked);
-        }
-        
-        const loadNext = async () => {
-          await userEvent.click(inspector.review.nextNav());
-          await resolveFns.fetch.success();
-        };
+    describe('grading', () => {
+      beforeEach(async () => {
+        await openSelection();
+        await waitForSubmission(0);
+      });
 
-        const loadPrev = async () => {
-          await userEvent.click(inspector.review.prevNav());
-          await resolveFns.fetch.success();
-        }
+      test('start grading (lock), fill in the rubric, and submit', async () => {
+        await startGrading();
+        expect(
+          await dialog().findByText(rubricMessages.submitGrade.defaultMessage),
+        ).toBeVisible();
+        expect(api.lockSubmission).toHaveBeenCalledTimes(1);
+        expect(api.lockSubmission).toHaveBeenCalledWith(submissionUUIDs[0]);
+        expect(dialog().getByText(lmsMessages[lockStatuses.inProgress].defaultMessage)).toBeVisible();
 
-        const startGrading = async () => {
-          await waitForRequestStatus(RequestKeys.fetchSubmission, RequestStates.completed);
-          await userEvent.click(await inspector.find.review.startGradingBtn());
-          await resolveFns.lock.success();
-        }
-        /*
-          test('submit pending', async () => {
-            done();
-          });
-          test('submit failed', async () => {
-            done();
-          });
-        */
-        test('grade and submit',
-          async () => {
-            expect(await inspector.find.review.submitGradeBtn()).toBeVisible();
-            await setGrade();
-            checkGradingState();
-            await userEvent.click(inspector.review.rubric.submitGradeBtn());
-            await resolveFns.updateGrade.success();
-            checkGradeSuccess();
-          },
+        await fillRubric();
+        expectRubricFilled();
+
+        await user.click(dialog().getByText(rubricMessages.submitGrade.defaultMessage));
+        expect(
+          await dialog().findByText(rubricMessages.gradeSubmitted.defaultMessage),
+        ).toBeVisible();
+        expect(api.updateGrade).toHaveBeenCalledTimes(1);
+        expect(api.updateGrade).toHaveBeenCalledWith(submissionUUIDs[0], expectedGradeData());
+        expect(dialog().getByText(lmsMessages.graded.defaultMessage)).toBeVisible();
+        expect(
+          dialog().getByText(reviewActionsComponentsMessages.overrideGrade.defaultMessage),
+        ).toBeVisible();
+        // The submitted grade is shown read-only.
+        expect(overallFeedbackInput()).toHaveValue(overallFeedback);
+        expect(overallFeedbackInput()).toBeDisabled();
+      });
+
+      test('submitting with missing required feedback shows validation, without a request', async () => {
+        await startGrading();
+        await dialog().findByText(rubricMessages.submitGrade.defaultMessage);
+        await user.click(dialog().getByText(rubricMessages.submitGrade.defaultMessage));
+        expect(
+          await dialog().findByText(rubricMessages.overallFeedbackError.defaultMessage),
+        ).toBeVisible();
+        expect(api.updateGrade).not.toHaveBeenCalled();
+      });
+
+      test('a draft survives stepping next and back', async () => {
+        await startGrading();
+        await dialog().findByText(rubricMessages.submitGrade.defaultMessage);
+        await fillRubric();
+
+        await user.click(nextNav());
+        await waitForSubmission(1);
+        await user.click(prevNav());
+        await waitForSubmission(0);
+
+        expect(api.fetchSubmission).toHaveBeenCalledTimes(3);
+        expect(dialog().getByText(lmsMessages[lockStatuses.inProgress].defaultMessage)).toBeVisible();
+        expectRubricFilled();
+      });
+
+      test('a 403 on lock shows the lock error after exactly one request', async () => {
+        api.lockSubmission.mockRejectedValueOnce(
+          httpError(ErrorStatuses.forbidden, { lockStatus: lockStatuses.locked }),
         );
-        test('grade, navigate, and return, maintaining gradingState',
-          async () => {
-            expect(await inspector.find.review.submitGradeBtn()).toBeVisible();
-            await setGrade();
-            checkGradingState();
-            await loadNext(); 
-            await waitForEqual(() => getState().grading.activeIndex, 1, 'activeIndex');
-            await loadPrev();
-            await waitForEqual(() => getState().grading.activeIndex, 0, 'activeIndex');
-            checkGradingState();
-          },
+        await startGrading();
+
+        // LockErrors only special-cases 409, so a 403 shows the generic lock error.
+        const lockError = await dialog().findAllByText(
+          reviewErrorMessages.errorLockBadRequestHeading.defaultMessage,
         );
+        expect(lockError.length).toBeGreaterThan(0);
+        expect(api.lockSubmission).toHaveBeenCalledTimes(1);
+        // The lock status from the error body is applied: someone else holds the lock.
+        expect(dialog().getByText(lmsMessages.locked.defaultMessage)).toBeVisible();
+        expect(
+          dialog().queryByText(rubricMessages.submitGrade.defaultMessage),
+        ).not.toBeInTheDocument();
+      });
+
+      test('a 409 on submit ends grading with the server\'s grade', async () => {
+        const serverGrade = {
+          score: { pointsEarned: 3, pointsPossible: 6 },
+          overallFeedback: 'graded by someone else',
+          criteria: [
+            { name: 'firstCriterion', selectedOption: 'excellent', feedback: 'theirs 0' },
+            { name: 'second criterion', selectedOption: 'poor', feedback: 'theirs 1' },
+          ],
+        };
+        api.updateGrade.mockRejectedValueOnce(httpError(ErrorStatuses.conflict, {
+          gradeData: serverGrade,
+          gradeStatus: gradeStatuses.graded,
+          lockStatus: lockStatuses.unlocked,
+        }));
+        await startGrading();
+        await dialog().findByText(rubricMessages.submitGrade.defaultMessage);
+        await fillRubric();
+        await user.click(dialog().getByText(rubricMessages.submitGrade.defaultMessage));
+
+        expect(
+          await dialog().findByText(reviewErrorMessages.errorSubmittingGradeHeading.defaultMessage),
+        ).toBeVisible();
+        expect(api.updateGrade).toHaveBeenCalledTimes(1);
+        expect(dialog().getByText(lmsMessages.graded.defaultMessage)).toBeVisible();
+        expect(
+          dialog().getByText(reviewActionsComponentsMessages.overrideGrade.defaultMessage),
+        ).toBeVisible();
+        expect(
+          dialog().queryByText(rubricMessages.submitGrade.defaultMessage),
+        ).not.toBeInTheDocument();
+        expect(overallFeedbackInput()).toHaveValue(serverGrade.overallFeedback);
+        expect(overallFeedbackInput()).toBeDisabled();
+        expect(criterionFeedback(0)).toHaveValue('theirs 0');
+        expect(criterionOption(0, 3)).toBeChecked();
+      });
+
+      test('closing with a draft prompts, then batch-unlocks and reloads the list', async () => {
+        await startGrading();
+        await dialog().findByText(rubricMessages.submitGrade.defaultMessage);
+        await user.type(overallFeedbackInput(), overallFeedback);
+
+        await user.click(dialog().getAllByRole('button', { name: /close/i })[0]);
+        expect(
+          await screen.findByText(closeConfirmMessages.closeReviewConfirmTitle.defaultMessage),
+        ).toBeVisible();
+        expect(api.batchUnlockSubmissions).not.toHaveBeenCalled();
+
+        const reload = deferred();
+        api.initializeApp.mockReturnValueOnce(reload.promise);
+        await user.click(screen.getByRole('button', {
+          name: closeConfirmMessages.confirmCloseModalAction.defaultMessage,
+        }));
+
+        await waitFor(() => expect(api.batchUnlockSubmissions).toHaveBeenCalledTimes(1));
+        expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(submissionUUIDs);
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        await waitFor(() => expect(api.initializeApp).toHaveBeenCalledTimes(2));
+        expect(listLoading()).toBeVisible();
+
+        await act(async () => { reload.resolve(initializeData); });
+        await waitForList();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
     });
   });

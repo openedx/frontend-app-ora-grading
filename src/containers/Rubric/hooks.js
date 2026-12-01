@@ -1,11 +1,13 @@
 import React from 'react';
-import { useSelector } from 'react-redux';
 
 import { StrictDict } from 'utils';
-import { selectors, thunkActions } from 'data/redux';
-import { RequestKeys } from 'data/constants/requests';
-
-import * as module from './hooks';
+import {
+  useGrading,
+  useIsEnabled,
+  useRequests,
+  useRubricConfig,
+  useSelectedSubmission,
+} from 'data/hooks';
 
 export const ButtonStates = StrictDict({
   default: 'default',
@@ -14,39 +16,16 @@ export const ButtonStates = StrictDict({
   error: 'error',
 });
 
-export const state = {
-  showDemoAlert: (val) => React.useState(val),
-};
+export const rendererHooks = () => {
+  const [showDemoAlert, setShowDemoAlert] = React.useState(false);
+  const { criteriaIndices } = useRubricConfig();
+  const { isGrading } = useSelectedSubmission();
+  const isEnabled = useIsEnabled();
+  const { submitGrade: submitGradeRequest, setLock: setLockRequest } = useRequests();
+  const { submitGrade } = useGrading();
 
-export const reduxValues = () => ({
-  criteriaIndices: useSelector(selectors.app.rubric.criteriaIndices),
-  gradeIsPending: useSelector(
-    val => selectors.requests.isPending(val, { requestKey: RequestKeys.submitGrade }),
-  ),
-  isCompleted: useSelector(
-    val => selectors.requests.isCompleted(val, { requestKey: RequestKeys.submitGrade }),
-  ),
-  isEnabled: useSelector(selectors.app.isEnabled),
-  isGrading: useSelector(selectors.grading.selected.isGrading),
-  lockIsPending: useSelector(
-    val => selectors.requests.isPending(val, { requestKey: RequestKeys.setLock }),
-  ),
-});
-
-export const rendererHooks = ({
-  dispatch,
-}) => {
-  const [showDemoAlert, setShowDemoAlert] = module.state.showDemoAlert(false);
-  const {
-    criteriaIndices,
-    gradeIsPending,
-    isCompleted,
-    isEnabled,
-    isGrading,
-    lockIsPending,
-  } = module.reduxValues();
-
-  const isPending = (gradeIsPending || lockIsPending);
+  const isCompleted = submitGradeRequest.isSuccess;
+  const isPending = (submitGradeRequest.isPending || setLockRequest.isPending);
   let submitButtonState;
   if (isCompleted) {
     submitButtonState = ButtonStates.complete;
@@ -69,7 +48,7 @@ export const rendererHooks = ({
       onClick: () => (
         !isEnabled
           ? setShowDemoAlert(true)
-          : dispatch(thunkActions.grading.submitGrade())
+          : submitGrade()
       ),
       state: submitButtonState,
       disabledStates: [ButtonStates.pending, ButtonStates.complete],

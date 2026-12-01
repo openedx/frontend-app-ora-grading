@@ -1,12 +1,15 @@
 import React from 'react';
-import PropTypes from 'prop-types';
-import { connect } from 'react-redux';
 
 import { Form } from '@openedx/paragon';
 import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
 
 import { feedbackRequirement } from 'data/services/lms/constants';
-import { actions, selectors } from 'data/redux';
+import {
+  useGrading,
+  useRubricConfig,
+  useSelectedSubmission,
+  useValidation,
+} from 'data/hooks';
 import InfoPopover from 'components/InfoPopover';
 
 import messages from './messages';
@@ -14,15 +17,12 @@ import messages from './messages';
 /**
  * <RubricFeedback />
  */
-export const RubricFeedback = ({
-  isGrading,
-  value,
-  feedbackPrompt,
-  config,
-  isInvalid,
-  setValue,
-}) => {
+export const RubricFeedback = () => {
   const intl = useIntl();
+  const { isGrading, overallFeedback: value } = useSelectedSubmission();
+  const { feedbackConfig: config, feedbackPrompt } = useRubricConfig();
+  const { overallFeedbackIsInvalid: isInvalid } = useValidation();
+  const { setRubricFeedback: setValue } = useGrading();
 
   const onChange = (event) => {
     setValue(event.target.value);
@@ -63,30 +63,4 @@ export const RubricFeedback = ({
   );
 };
 
-RubricFeedback.defaultProps = {
-  value: { grading: '', review: '' },
-};
-
-RubricFeedback.propTypes = {
-  // redux
-  config: PropTypes.string.isRequired,
-  isGrading: PropTypes.bool.isRequired,
-  setValue: PropTypes.func.isRequired,
-  value: PropTypes.string,
-  isInvalid: PropTypes.bool.isRequired,
-  feedbackPrompt: PropTypes.string.isRequired,
-};
-
-export const mapStateToProps = (state) => ({
-  isGrading: selectors.grading.selected.isGrading(state),
-  value: selectors.grading.selected.overallFeedback(state),
-  isInvalid: selectors.grading.validation.overallFeedbackIsInvalid(state),
-  config: selectors.app.rubric.feedbackConfig(state),
-  feedbackPrompt: selectors.app.rubric.feedbackPrompt(state),
-});
-
-export const mapDispatchToProps = {
-  setValue: actions.grading.setRubricFeedback,
-};
-
-export default connect(mapStateToProps, mapDispatchToProps)(RubricFeedback);
+export default RubricFeedback;

@@ -1,68 +1,73 @@
-import React from 'react';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { selectors, thunkActions } from 'data/redux';
-import { RequestKeys } from 'data/constants/requests';
-import { renderWithIntl } from '../../../testUtils';
-import {
-  FetchErrors,
-  mapStateToProps,
-  mapDispatchToProps,
-} from './FetchErrors';
+import api from 'data/services/lms/api';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { renderWithProviders } from 'test/renderWithProviders';
 
-jest.mock('data/redux', () => ({
-  selectors: {
-    requests: {
-      isFailed: (...args) => ({ isFailed: args }),
-    },
-  },
-  thunkActions: {
-    grading: {
-      loadSubmission: jest.fn(),
-    },
-  },
+import { FetchErrors } from './FetchErrors';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
-const requestKey = RequestKeys.fetchSubmission;
+const submission = {
+  gradeStatus: gradeStatuses.ungraded,
+  lockStatus: lockStatuses.unlocked,
+  gradeData: null,
+  response: { text: 'response', files: [] },
+};
+const render = () => renderWithProviders(<FetchErrors />, {
+  initializeData: { submissions: {}, oraMetadata: { name: 'ora' } },
+  gradingState: { selection: ['u1'], activeIndex: 0, showReview: true },
+});
+const heading = 'Error loading submissions';
 
 describe('FetchErrors component', () => {
-  const props = {
-    isFailed: false,
-    reload: jest.fn(),
-  };
-
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('does not render when isFailed is false', () => {
-    const { container } = renderWithIntl(<FetchErrors {...props} />);
+  it('does not render when the submission loads', async () => {
+    api.fetchSubmission.mockResolvedValue(submission);
+    const { container } = render();
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalled());
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders error message when isFailed is true', () => {
-    renderWithIntl(<FetchErrors {...props} isFailed />);
-    expect(screen.getByText('Error loading submissions')).toBeInTheDocument();
-    expect(screen.getByText('An error occurred while loading this submission. Try reloading this submission.')).toBeInTheDocument();
-  });
-
-  it('renders reload button when error occurs', () => {
-    renderWithIntl(<FetchErrors {...props} isFailed />);
-    expect(screen.getByText('Reload submission')).toBeInTheDocument();
-  });
-
-  describe('mapStateToProps', () => {
-    const testState = { some: 'test-state' };
-
-    it('maps isFailed from requests selector', () => {
-      const mapped = mapStateToProps(testState);
-      expect(mapped.isFailed).toEqual(selectors.requests.isFailed(testState, { requestKey }));
+  describe('when the submission fetch fails', () => {
+    beforeEach(() => {
+      api.fetchSubmission.mockRejectedValueOnce(
+        Object.assign(new Error(), { response: { status: 500, data: {} } }),
+      );
+      api.fetchSubmission.mockResolvedValue(submission);
     });
-  });
 
-  describe('mapDispatchToProps', () => {
-    it('maps reload from thunkActions.grading.loadSubmission', () => {
-      expect(mapDispatchToProps.reload).toEqual(thunkActions.grading.loadSubmission);
+    it('renders the error message and reload button', async () => {
+      render();
+      await waitFor(() => expect(screen.getByText(heading)).toBeInTheDocument());
+      expect(screen.getByText(
+        'An error occurred while loading this submission. Try reloading this submission.',
+        { normalizer: (text) => text.replace(/\s+/g, ' ') },
+      )).toBeInTheDocument();
+      expect(screen.getByText('Reload submission')).toBeInTheDocument();
+      expect(api.fetchSubmission).toHaveBeenCalledTimes(1);
+    });
+
+    it('reload refetches the submission and clears the error', async () => {
+      const user = userEvent.setup();
+      render();
+      await waitFor(() => expect(screen.getByText(heading)).toBeInTheDocument());
+      await user.click(screen.getByText('Reload submission'));
+      await waitFor(() => expect(screen.queryByText(heading)).not.toBeInTheDocument());
+      expect(api.fetchSubmission).toHaveBeenCalledTimes(2);
+      expect(api.fetchSubmission).toHaveBeenLastCalledWith('u1');
     });
   });
 });
