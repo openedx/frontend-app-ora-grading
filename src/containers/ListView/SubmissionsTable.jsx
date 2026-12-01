@@ -1,6 +1,4 @@
-import React from 'react';
-import PropTypes from 'prop-types';
-import { connect } from 'react-redux';
+import React, { useMemo } from 'react';
 import moment from 'moment';
 
 import {
@@ -13,7 +11,7 @@ import { useIntl } from '@edx/frontend-platform/i18n';
 import { gradingStatuses, submissionFields } from 'data/services/lms/constants';
 import lmsMessages from 'data/services/lms/messages';
 
-import { selectors, thunkActions } from 'data/redux';
+import { useGrading, useOraMetadata, useSubmissionsList } from 'data/hooks';
 
 import StatusBadge from 'components/StatusBadge';
 import FilterStatusComponent from './FilterStatusComponent';
@@ -22,47 +20,71 @@ import SelectedBulkAction from './SelectedBulkAction';
 
 import messages from './messages';
 
+const formatDate = ({ value }) => {
+  const date = new Date(moment(value));
+  return date.toLocaleString();
+};
+
+const formatGrade = ({ value: score }) => (
+  score === null ? '-' : `${score.pointsEarned}/${score.pointsPossible}`
+);
+
+const formatStatus = ({ value }) => (<StatusBadge status={value} />);
+
+// Stable references: DataTable rebuilds its table when these change.
+const defaultColumnValues = { Filter: TextFilter };
+const initialState = { pageSize: 10, pageIndex: 0 };
+
 /**
  * <SubmissionsTable />
  */
-export const SubmissionsTable = ({
-  isIndividual,
-  listData,
-  loadSelectionForReview,
-}) => {
+export const SubmissionsTable = () => {
   const intl = useIntl();
+  const { isIndividual } = useOraMetadata();
+  const { listData } = useSubmissionsList();
+  const { openReview } = useGrading();
 
-  const translate = (...args) => intl.formatMessage(...args);
-
-  const gradeStatusOptions = Object.keys(gradingStatuses).map(statusKey => ({
-    name: translate(lmsMessages[gradingStatuses[statusKey]]),
-    value: gradingStatuses[statusKey],
-  }));
-
-  const userLabel = translate(isIndividual ? messages.username : messages.teamName);
-
-  const userAccessor = isIndividual
-    ? submissionFields.username
-    : submissionFields.teamName;
-
-  const dateSubmittedLabel = translate(isIndividual
-    ? messages.learnerSubmissionDate
-    : messages.teamSubmissionDate);
-
-  const formatDate = ({ value }) => {
-    const date = new Date(moment(value));
-    return date.toLocaleString();
-  };
-
-  const formatGrade = ({ value: score }) => (
-    score === null ? '-' : `${score.pointsEarned}/${score.pointsPossible}`
-  );
-
-  const formatStatus = ({ value }) => (<StatusBadge status={value} />);
+  // Memoized so that DataTable does not rebuild its rows on every keystroke in the review modal,
+  // which re-renders every grading context consumer.
+  const columns = useMemo(() => {
+    const translate = (...args) => intl.formatMessage(...args);
+    const gradeStatusOptions = Object.keys(gradingStatuses).map(statusKey => ({
+      name: translate(lmsMessages[gradingStatuses[statusKey]]),
+      value: gradingStatuses[statusKey],
+    }));
+    return [
+      {
+        Header: translate(isIndividual ? messages.username : messages.teamName),
+        accessor: isIndividual ? submissionFields.username : submissionFields.teamName,
+      },
+      {
+        Header: translate(isIndividual
+          ? messages.learnerSubmissionDate
+          : messages.teamSubmissionDate),
+        accessor: submissionFields.dateSubmitted,
+        Cell: formatDate,
+        disableFilters: true,
+      },
+      {
+        Header: translate(messages.grade),
+        accessor: submissionFields.score,
+        Cell: formatGrade,
+        disableFilters: true,
+      },
+      {
+        Header: translate(messages.gradingStatus),
+        accessor: submissionFields.gradingStatus,
+        Cell: formatStatus,
+        Filter: MultiSelectDropdownFilter,
+        filter: 'includesValue',
+        filterChoices: gradeStatusOptions,
+      },
+    ];
+  }, [intl, isIndividual]);
 
   const handleViewAllResponsesClick = (data) => () => {
     const getSubmissionUUID = (row) => row.original.submissionUUID;
-    loadSelectionForReview(data.map(getSubmissionUUID));
+    openReview(data.map(getSubmissionUUID));
   };
 
   if (!listData.length) {
@@ -76,12 +98,12 @@ export const SubmissionsTable = ({
         isFilterable
         FilterStatusComponent={FilterStatusComponent}
         numBreakoutFilters={2}
-        defaultColumnValues={{ Filter: TextFilter }}
+        defaultColumnValues={defaultColumnValues}
         isSelectable
         isSortable
         isPaginated
         itemCount={listData.length}
-        initialState={{ pageSize: 10, pageIndex: 0 }}
+        initialState={initialState}
         data={listData}
         tableActions={[
           <TableAction handleClick={handleViewAllResponsesClick} />,
@@ -89,32 +111,7 @@ export const SubmissionsTable = ({
         bulkActions={[
           <SelectedBulkAction handleClick={handleViewAllResponsesClick} />,
         ]}
-        columns={[
-          {
-            Header: userLabel,
-            accessor: userAccessor,
-          },
-          {
-            Header: dateSubmittedLabel,
-            accessor: submissionFields.dateSubmitted,
-            Cell: formatDate,
-            disableFilters: true,
-          },
-          {
-            Header: translate(messages.grade),
-            accessor: submissionFields.score,
-            Cell: formatGrade,
-            disableFilters: true,
-          },
-          {
-            Header: translate(messages.gradingStatus),
-            accessor: submissionFields.gradingStatus,
-            Cell: formatStatus,
-            Filter: MultiSelectDropdownFilter,
-            filter: 'includesValue',
-            filterChoices: gradeStatusOptions,
-          },
-        ]}
+        columns={columns}
       >
         <DataTable.TableControlBar />
         <DataTable.Table />
@@ -123,31 +120,5 @@ export const SubmissionsTable = ({
     </div>
   );
 };
-SubmissionsTable.defaultProps = {
-  listData: [],
-};
-SubmissionsTable.propTypes = {
-  // redux
-  isIndividual: PropTypes.bool.isRequired,
-  listData: PropTypes.arrayOf(PropTypes.shape({
-    username: PropTypes.string,
-    dateSubmitted: PropTypes.string,
-    gradingStatus: PropTypes.string,
-    score: PropTypes.shape({
-      pointsEarned: PropTypes.number,
-      pointsPossible: PropTypes.number,
-    }),
-  })),
-  loadSelectionForReview: PropTypes.func.isRequired,
-};
 
-export const mapStateToProps = (state) => ({
-  listData: selectors.submissions.listData(state),
-  isIndividual: selectors.app.ora.isIndividual(state),
-});
-
-export const mapDispatchToProps = {
-  loadSelectionForReview: thunkActions.grading.loadSelectionForReview,
-};
-
-export default connect(mapStateToProps, mapDispatchToProps)(SubmissionsTable);
+export default SubmissionsTable;

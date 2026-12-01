@@ -1,11 +1,15 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { connect } from 'react-redux';
 
 import { Form } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 
-import { actions, selectors } from 'data/redux';
+import {
+  useGrading,
+  useRubricConfig,
+  useSelectedSubmission,
+  useValidation,
+} from 'data/hooks';
 import messages from './messages';
 
 /**
@@ -14,12 +18,12 @@ import messages from './messages';
 export const RadioCriterion = ({
   orderNum,
   isGrading,
-  config,
-  data,
-  setCriterionOption,
-  isInvalid,
 }) => {
   const intl = useIntl();
+  const config = useRubricConfig().criterionConfig(orderNum);
+  const data = useSelectedSubmission().criterionSelectedOption(orderNum);
+  const isInvalid = useValidation().criterionSelectedOptionIsInvalid(orderNum);
+  const { setCriterionOption } = useGrading();
 
   const onChange = (event) => {
     setCriterionOption({
@@ -52,44 +56,9 @@ export const RadioCriterion = ({
   );
 };
 
-RadioCriterion.defaultProps = {
-  data: {
-    grading: '',
-    review: '',
-  },
-};
-
 RadioCriterion.propTypes = {
   orderNum: PropTypes.number.isRequired,
   isGrading: PropTypes.bool.isRequired,
-  // redux
-  config: PropTypes.shape({
-    prompt: PropTypes.string,
-    name: PropTypes.string,
-    feedback: PropTypes.string,
-    options: PropTypes.arrayOf(
-      PropTypes.shape({
-        explanation: PropTypes.string,
-        feedback: PropTypes.string,
-        label: PropTypes.string,
-        name: PropTypes.string,
-        points: PropTypes.number,
-      }),
-    ),
-  }).isRequired,
-  data: PropTypes.string,
-  setCriterionOption: PropTypes.func.isRequired,
-  isInvalid: PropTypes.bool.isRequired,
 };
 
-export const mapStateToProps = (state, { orderNum }) => ({
-  config: selectors.app.rubric.criterionConfig(state, { orderNum }),
-  data: selectors.grading.selected.criterionSelectedOption(state, { orderNum }),
-  isInvalid: selectors.grading.validation.criterionSelectedOptionIsInvalid(state, { orderNum }),
-});
-
-export const mapDispatchToProps = {
-  setCriterionOption: actions.grading.setCriterionOption,
-};
-
-export default connect(mapStateToProps, mapDispatchToProps)(RadioCriterion);
+export default RadioCriterion;

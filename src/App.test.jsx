@@ -1,10 +1,14 @@
-import { screen } from '@testing-library/react';
-import { selectors } from 'data/redux';
+import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { IntlProvider } from '@edx/frontend-platform/i18n';
 
-import { renderWithIntl } from './testUtils';
-import { App, mapStateToProps } from './App';
+import api from 'data/services/lms/api';
 
-// we want to scope these tests to the App component, so we mock some child components to reduce complexity
+import { App } from './App';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+}));
 
 jest.mock('@edx/frontend-platform/auth', () => ({
   getAuthenticatedHttpClient: jest.fn(),
@@ -15,8 +19,11 @@ jest.mock('@edx/frontend-component-footer', () => ({
   FooterSlot: () => <div data-testid="footer">Footer</div>,
 }));
 
+// Proves ListView is rendered inside a GradingProvider (useGrading throws otherwise).
 jest.mock('containers/ListView', () => function ListView() {
-  return <div data-testid="list-view">List View</div>;
+  // eslint-disable-next-line global-require
+  const { showReview } = require('data/GradingContext').useGrading();
+  return <div data-testid="list-view">List View {String(showReview)}</div>;
 });
 
 jest.mock('containers/DemoWarning', () => function DemoWarning() {
@@ -31,71 +38,58 @@ jest.mock('@edx/frontend-component-header', () => ({
   ),
 }));
 
-jest.mock('data/redux', () => ({
-  selectors: {
-    app: {
-      courseMetadata: jest.fn((state) => state.courseMetadata || {
-        org: 'test-org',
-        number: 'test-101',
-        title: 'Test Course',
-      }),
-      isEnabled: jest.fn((state) => (state.isEnabled !== undefined ? state.isEnabled : true)),
-    },
-  },
-}));
+const courseMetadata = {
+  org: 'test-org',
+  number: 'test-101',
+  title: 'Test Course',
+};
+
+const renderApp = () => render(
+  <QueryClientProvider client={new QueryClient()}>
+    <IntlProvider locale="en" messages={{}}>
+      <App />
+    </IntlProvider>
+  </QueryClientProvider>,
+);
 
 describe('App component', () => {
-  const defaultProps = {
-    courseMetadata: {
-      org: 'test-org',
-      number: 'test-101',
-      title: 'Test Course',
-    },
-    isEnabled: true,
-  };
-
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('renders header with course metadata', () => {
-    renderWithIntl(<App {...defaultProps} />);
-    const org = screen.getByText((text) => text.includes('test-org'));
-    expect(org).toBeInTheDocument();
-    const title = screen.getByText((content) => content.includes('Test Course'));
-    expect(title).toBeInTheDocument();
+  it('renders header with course metadata from the initialize query', async () => {
+    api.initializeApp.mockResolvedValue({ courseMetadata, isEnabled: true });
+    renderApp();
+    expect(await screen.findByText((text) => text.includes('test-org'))).toBeInTheDocument();
+    expect(screen.getByText((content) => content.includes('Test Course'))).toBeInTheDocument();
+    expect(api.initializeApp).toHaveBeenCalledTimes(1);
   });
 
-  it('renders main content', () => {
-    renderWithIntl(<App {...defaultProps} />);
-
-    const main = screen.getByTestId('main');
-    expect(main).toBeInTheDocument();
+  it('renders main content, with ListView inside a GradingProvider', () => {
+    api.initializeApp.mockReturnValue(new Promise(() => {}));
+    renderApp();
+    expect(screen.getByTestId('main')).toBeInTheDocument();
+    expect(screen.getByTestId('list-view')).toHaveTextContent('List View false');
   });
 
-  it('does not render demo warning when enabled', () => {
-    renderWithIntl(<App {...defaultProps} />);
-
-    const demoWarning = screen.queryByRole('alert');
-    expect(demoWarning).not.toBeInTheDocument();
+  it('renders demo warning until initialize answers (isEnabled defaults to false)', () => {
+    api.initializeApp.mockReturnValue(new Promise(() => {}));
+    renderApp();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('header')).toHaveTextContent('Header -');
   });
 
-  it('renders demo warning when disabled', () => {
-    renderWithIntl(<App {...defaultProps} isEnabled={false} />);
-
-    const demoWarning = screen.getByRole('alert');
-    expect(demoWarning).toBeInTheDocument();
+  it('does not render demo warning when enabled', async () => {
+    api.initializeApp.mockResolvedValue({ courseMetadata, isEnabled: true });
+    renderApp();
+    await screen.findByText((text) => text.includes('test-org'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  describe('mapStateToProps', () => {
-    it('maps state properties correctly', () => {
-      const testState = { arbitraryState: 'some data' };
-      const mapped = mapStateToProps(testState);
-
-      expect(selectors.app.courseMetadata).toHaveBeenCalledWith(testState);
-      expect(selectors.app.isEnabled).toHaveBeenCalledWith(testState);
-      expect(mapped.courseMetadata).toEqual(selectors.app.courseMetadata(testState));
-      expect(mapped.isEnabled).toEqual(selectors.app.isEnabled(testState));
-    });
+  it('renders demo warning when disabled', async () => {
+    api.initializeApp.mockResolvedValue({ courseMetadata, isEnabled: false });
+    renderApp();
+    await screen.findByText((text) => text.includes('test-org'));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });

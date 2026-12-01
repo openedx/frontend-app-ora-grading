@@ -4,9 +4,9 @@ import 'regenerator-runtime/runtime';
 
 import React, { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppProvider, ErrorPage } from '@edx/frontend-platform/react';
 
-import store from 'data/store';
 import {
   APP_READY,
   APP_INIT_ERROR,
@@ -19,14 +19,21 @@ import messages from './i18n';
 
 import App from './App';
 
+// Temporary: the frontend-base conversion removes this provider, and the shell's QueryClient
+// takes over. Do not set defaults here: every option that matters is set on each query and
+// mutation (see data/queryOptions).
+export const queryClient = new QueryClient();
+
 subscribe(APP_READY, () => {
   const root = createRoot(document.getElementById('root'));
 
   root.render(
     <StrictMode>
-      <AppProvider store={store} wrapWithRouter={false}>
-        <App />
-      </AppProvider>
+      <QueryClientProvider client={queryClient}>
+        <AppProvider wrapWithRouter={false}>
+          <App />
+        </AppProvider>
+      </QueryClientProvider>
     </StrictMode>,
   );
 });

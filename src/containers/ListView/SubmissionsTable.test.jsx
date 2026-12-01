@@ -1,29 +1,21 @@
-import { screen } from '@testing-library/react';
-import { selectors, thunkActions } from 'data/redux';
-import { gradingStatuses as statuses } from 'data/services/lms/constants';
-import { renderWithIntl } from '../../testUtils';
-import {
-  SubmissionsTable,
-  mapStateToProps,
-  mapDispatchToProps,
-} from './SubmissionsTable';
+import React from 'react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-jest.mock('data/redux', () => ({
-  selectors: {
-    app: {
-      ora: {
-        isIndividual: jest.fn((state) => state.isIndividual || true),
-      },
-    },
-    submissions: {
-      listData: jest.fn((state) => state.listData || []),
-    },
-  },
-  thunkActions: {
-    grading: {
-      loadSelectionForReview: jest.fn(),
-    },
-  },
+import api from 'data/services/lms/api';
+import { useGrading } from 'data/hooks';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { renderWithProviders } from 'test/renderWithProviders';
+import { SubmissionsTable } from './SubmissionsTable';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
 const dates = [
@@ -32,134 +24,154 @@ const dates = [
   '2021-12-11 07:06:15.319213+00:00',
 ];
 
-const individualData = [
-  {
+const individualSubmissions = {
+  'uuid-1': {
+    submissionUUID: 'uuid-1',
     username: 'username-1',
     dateSubmitted: dates[0],
-    gradingStatus: statuses.ungraded,
+    gradeStatus: gradeStatuses.ungraded,
+    lockStatus: lockStatuses.unlocked,
     score: {
       pointsEarned: 1,
       pointsPossible: 10,
     },
   },
-  {
+  'uuid-2': {
+    submissionUUID: 'uuid-2',
     username: 'username-2',
     dateSubmitted: dates[1],
-    gradingStatus: statuses.graded,
+    gradeStatus: gradeStatuses.graded,
+    lockStatus: lockStatuses.unlocked,
     score: {
       pointsEarned: 9,
       pointsPossible: 10,
     },
   },
-  {
+  'uuid-3': {
+    submissionUUID: 'uuid-3',
     username: 'username-2',
     dateSubmitted: dates[1],
-    gradingStatus: statuses.ungraded,
+    gradeStatus: gradeStatuses.ungraded,
+    lockStatus: lockStatuses.unlocked,
     score: null,
   },
-];
+};
 
-const teamData = [
-  {
+const teamSubmissions = {
+  'uuid-1': {
+    submissionUUID: 'uuid-1',
     teamName: 'teamName-1',
     dateSubmitted: dates[0],
-    gradingStatus: statuses.ungraded,
+    gradeStatus: gradeStatuses.ungraded,
+    lockStatus: lockStatuses.unlocked,
     score: {
       pointsEarned: 1,
       pointsPossible: 10,
     },
   },
-  {
+  'uuid-2': {
+    submissionUUID: 'uuid-2',
     teamName: 'teamName-2',
     dateSubmitted: dates[1],
-    gradingStatus: statuses.graded,
+    gradeStatus: gradeStatuses.graded,
+    lockStatus: lockStatuses.unlocked,
     score: {
       pointsEarned: 2,
       pointsPossible: 10,
     },
   },
-];
+};
+
+const initializeData = ({ type = 'individual', submissions = individualSubmissions } = {}) => ({
+  isEnabled: true,
+  courseMetadata: { courseId: 'test-course-id' },
+  oraMetadata: { name: 'ora', type, prompts: [] },
+  submissions,
+});
+
+const SelectionProbe = () => {
+  const { selection, showReview } = useGrading();
+  return <div data-testid="selection">{`${showReview}:${selection.join(',')}`}</div>;
+};
+
+const renderTable = (options) => renderWithProviders(
+  <SubmissionsTable />,
+  { initializeData: initializeData(options) },
+);
 
 describe('SubmissionsTable component', () => {
-  const defaultProps = {
-    isIndividual: true,
-    listData: [...individualData],
-    loadSelectionForReview: jest.fn(),
-  };
-
   beforeEach(() => {
     jest.clearAllMocks();
+    api.fetchSubmission.mockReturnValue(new Promise(() => {}));
   });
 
-  describe('behavior', () => {
-    it('renders DataTable component', () => {
-      renderWithIntl(<SubmissionsTable {...defaultProps} />);
-      const submissionsTable = screen.getByRole('table');
-      expect(submissionsTable).toBeInTheDocument();
-    });
-
-    it('returns empty render when no list data provided', () => {
-      const { container } = renderWithIntl(<SubmissionsTable {...defaultProps} listData={[]} />);
-      expect(container.firstChild).toBeNull();
-    });
-
-    it('renders individual columns for individual submissions', () => {
-      renderWithIntl(<SubmissionsTable {...defaultProps} />);
-      expect(screen.getByText('Username')).toBeInTheDocument();
-      expect(screen.getByText('Learner submission date')).toBeInTheDocument();
-    });
-
-    it('renders team columns for team submissions', () => {
-      renderWithIntl(<SubmissionsTable {...defaultProps} isIndividual={false} listData={teamData} />);
-      expect(screen.getByText('Team name')).toBeInTheDocument();
-      expect(screen.getByText('Team submission date')).toBeInTheDocument();
-    });
-
-    it('formats date correctly', () => {
-      renderWithIntl(<SubmissionsTable {...defaultProps} />);
-      const formattedDate = screen.getAllByText('12/10/2021, 6:06:15 PM');
-      expect(formattedDate.length).toBeGreaterThan(0);
-    });
-
-    it('formats grade as dash when null', () => {
-      renderWithIntl(<SubmissionsTable {...defaultProps} />);
-      const ungradedBadge = screen.getAllByText('Ungraded')[1].parentElement;
-      const score = ungradedBadge.previousSibling;
-      expect(score).toHaveTextContent('-');
-    });
-
-    it('formats grade as points earned over points possible', () => {
-      renderWithIntl(<SubmissionsTable {...defaultProps} />);
-      const scored = screen.getByText('9/10');
-      expect(scored).toBeInTheDocument();
-    });
-
-    it('formats status as StatusBadge component', () => {
-      renderWithIntl(<SubmissionsTable {...defaultProps} />);
-      const gradedBadge = screen.getByText('Grading Completed');
-      expect(gradedBadge).toHaveClass('badge-success');
-      const ungradedBadge = screen.getAllByText('Ungraded')[0];
-      expect(ungradedBadge).toHaveClass('badge-primary');
-    });
+  it('renders DataTable component', () => {
+    renderTable();
+    expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
-  describe('mapStateToProps', () => {
-    const testState = { some: 'test-state' };
-
-    it('maps listData from submissions.listData selector', () => {
-      const mapped = mapStateToProps(testState);
-      expect(mapped.listData).toEqual(selectors.submissions.listData(testState));
-    });
-
-    it('maps isIndividual from app.ora.isIndividual selector', () => {
-      const mapped = mapStateToProps(testState);
-      expect(mapped.isIndividual).toEqual(selectors.app.ora.isIndividual(testState));
-    });
+  it('returns empty render when there is no list data', () => {
+    const { container } = renderTable({ submissions: {} });
+    expect(container.firstChild).toBeNull();
   });
 
-  describe('mapDispatchToProps', () => {
-    it('maps loadSelectionForReview from thunkActions', () => {
-      expect(mapDispatchToProps.loadSelectionForReview).toEqual(thunkActions.grading.loadSelectionForReview);
+  it('renders individual columns for individual submissions', () => {
+    renderTable();
+    expect(screen.getByText('Username')).toBeInTheDocument();
+    expect(screen.getByText('Learner submission date')).toBeInTheDocument();
+  });
+
+  it('renders team columns for team submissions', () => {
+    renderTable({ type: 'team', submissions: teamSubmissions });
+    expect(screen.getByText('Team name')).toBeInTheDocument();
+    expect(screen.getByText('Team submission date')).toBeInTheDocument();
+    expect(screen.getByText('teamName-1')).toBeInTheDocument();
+  });
+
+  it('formats date correctly', () => {
+    renderTable();
+    const formattedDate = screen.getAllByText('12/10/2021, 6:06:15 PM');
+    expect(formattedDate.length).toBeGreaterThan(0);
+  });
+
+  it('formats grade as dash when null', () => {
+    renderTable();
+    const ungradedBadge = screen.getAllByText('Ungraded')[1].parentElement;
+    const score = ungradedBadge.previousSibling;
+    expect(score).toHaveTextContent('-');
+  });
+
+  it('formats grade as points earned over points possible', () => {
+    renderTable();
+    expect(screen.getByText('9/10')).toBeInTheDocument();
+  });
+
+  it('formats status as StatusBadge component', () => {
+    renderTable();
+    const gradedBadge = screen.getByText('Grading Completed');
+    expect(gradedBadge).toHaveClass('badge-success');
+    const ungradedBadge = screen.getAllByText('Ungraded')[0];
+    expect(ungradedBadge).toHaveClass('badge-primary');
+  });
+
+  it('shows the lock status in place of the grade status for locked submissions', () => {
+    renderTable({
+      submissions: {
+        'uuid-1': { ...individualSubmissions['uuid-1'], lockStatus: lockStatuses.inProgress },
+      },
     });
+    expect(screen.queryByText('Ungraded')).not.toBeInTheDocument();
+  });
+
+  it('opens the review for all rows when "View all responses" is clicked', async () => {
+    renderWithProviders(
+      <><SubmissionsTable /><SelectionProbe /></>,
+      { initializeData: initializeData() },
+    );
+    expect(screen.getByTestId('selection')).toHaveTextContent('false:');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'View all responses' }));
+    expect(screen.getByTestId('selection')).toHaveTextContent('true:uuid-1,uuid-2,uuid-3');
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalledWith('uuid-1'));
+    expect(api.fetchSubmission).toHaveBeenCalledTimes(1);
   });
 });

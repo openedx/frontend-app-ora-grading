@@ -1,94 +1,125 @@
 import React from 'react';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { thunkActions } from 'data/redux';
-import { renderWithIntl } from '../../../testUtils';
+import api from 'data/services/lms/api';
+import { useGrading } from 'data/hooks';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { renderWithProviders } from 'test/renderWithProviders';
 
-import {
-  SubmissionNavigation,
-  mapDispatchToProps,
-} from './SubmissionNavigation';
+import { SubmissionNavigation } from './SubmissionNavigation';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
+}));
+
+const submission = {
+  gradeStatus: gradeStatuses.ungraded,
+  lockStatus: lockStatuses.unlocked,
+  gradeData: null,
+  response: { text: 'response', files: [] },
+};
+const deferred = () => {
+  let resolve;
+  const promise = new Promise((res) => { resolve = res; });
+  return { promise, resolve };
+};
+const selection = ['u1', 'u2', 'u3', 'u4', 'u5'];
+
+const Lock = () => {
+  const { startGrading } = useGrading();
+  return <button type="button" onClick={startGrading}>lock</button>;
+};
+
+const render = (activeIndex = 2, ui = <SubmissionNavigation />) => renderWithProviders(ui, {
+  initializeData: { submissions: {}, oraMetadata: { name: 'ora', rubricConfig: { feedback: 'optional', criteria: [] } } },
+  gradingState: { selection, activeIndex, showReview: true },
+});
+const prevButton = () => screen.getByRole('button', { name: /load previous submission/i });
+const nextButton = () => screen.getByRole('button', { name: /load next submission/i });
+const waitForIdle = () => waitFor(() => expect(nextButton()).toBeEnabled());
 
 describe('SubmissionNavigation component', () => {
-  describe('component', () => {
-    const defaultProps = {
-      activeIndex: 4,
-      selectionLength: 5,
-      loadNext: jest.fn(),
-      loadPrev: jest.fn(),
-      hasPrevSubmission: true,
-      hasNextSubmission: true,
-      allowNavigation: true,
-    };
-
-    beforeEach(() => {
-      defaultProps.loadNext.mockClear();
-      defaultProps.loadPrev.mockClear();
-    });
-
-    it('renders navigation with current position and total submissions', () => {
-      renderWithIntl(<SubmissionNavigation {...defaultProps} />);
-      expect(screen.getByText(`${defaultProps.activeIndex + 1} of ${defaultProps.selectionLength}`)).toBeInTheDocument();
-    });
-
-    it('disables previous button when no previous submission exists', () => {
-      renderWithIntl(
-        <SubmissionNavigation {...defaultProps} hasPrevSubmission={false} />,
-      );
-      const prevButton = screen.getByRole('button', { name: /load previous submission/i });
-      expect(prevButton).toBeDisabled();
-    });
-
-    it('disables next button when no next submission exists', () => {
-      renderWithIntl(
-        <SubmissionNavigation {...defaultProps} hasNextSubmission={false} />,
-      );
-      const nextButton = screen.getByRole('button', { name: /load next submission/i });
-      expect(nextButton).toBeDisabled();
-    });
-
-    it('disables both buttons when navigation is not allowed', () => {
-      renderWithIntl(
-        <SubmissionNavigation {...defaultProps} allowNavigation={false} />,
-      );
-      const prevButton = screen.getByRole('button', { name: /load previous submission/i });
-      const nextButton = screen.getByRole('button', { name: /load next submission/i });
-      expect(prevButton).toBeDisabled();
-      expect(nextButton).toBeDisabled();
-    });
-
-    it('calls loadPrev when previous button is clicked', async () => {
-      renderWithIntl(<SubmissionNavigation {...defaultProps} />);
-      const prevButton = screen.getByRole('button', { name: /load previous submission/i });
-      const user = userEvent.setup();
-      await user.click(prevButton);
-      expect(defaultProps.loadPrev).toHaveBeenCalledTimes(1);
-    });
-
-    it('calls loadNext when next button is clicked', async () => {
-      renderWithIntl(<SubmissionNavigation {...defaultProps} />);
-      const nextButton = screen.getByRole('button', { name: /load next submission/i });
-      const user = userEvent.setup();
-      await user.click(nextButton);
-      expect(defaultProps.loadNext).toHaveBeenCalledTimes(1);
-    });
-
-    it('shows correct position when at first submission', () => {
-      renderWithIntl(
-        <SubmissionNavigation {...defaultProps} activeIndex={0} hasPrevSubmission={false} />,
-      );
-      expect(screen.getByText(`${1} of ${defaultProps.selectionLength}`)).toBeInTheDocument();
-    });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    api.fetchSubmission.mockResolvedValue(submission);
   });
 
-  describe('mapDispatchToProps', () => {
-    it('loads loadNext from thunk actions', () => {
-      expect(mapDispatchToProps.loadNext).toEqual(thunkActions.grading.loadNext);
-    });
+  it('renders navigation with current position and total submissions', () => {
+    render(4);
+    expect(screen.getByText('5 of 5')).toBeInTheDocument();
+  });
 
-    it('loads loadPrev from thunk actions', () => {
-      expect(mapDispatchToProps.loadPrev).toEqual(thunkActions.grading.loadPrev);
-    });
+  it('shows correct position when at first submission', () => {
+    render(0);
+    expect(screen.getByText('1 of 5')).toBeInTheDocument();
+  });
+
+  it('enables both buttons in the middle of the selection, once nothing is pending', async () => {
+    render(2);
+    await waitForIdle();
+    expect(prevButton()).toBeEnabled();
+  });
+
+  it('disables previous button when no previous submission exists', async () => {
+    render(0);
+    await waitForIdle();
+    expect(prevButton()).toBeDisabled();
+  });
+
+  it('disables next button when no next submission exists', async () => {
+    render(4);
+    await waitFor(() => expect(prevButton()).toBeEnabled());
+    expect(nextButton()).toBeDisabled();
+  });
+
+  it('disables both buttons while the submission is fetching', async () => {
+    const fetch = deferred();
+    api.fetchSubmission.mockReturnValue(fetch.promise);
+    render(2);
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalled());
+    expect(prevButton()).toBeDisabled();
+    expect(nextButton()).toBeDisabled();
+    fetch.resolve(submission);
+    await waitForIdle();
+    expect(prevButton()).toBeEnabled();
+  });
+
+  it('disables both buttons while a mutation is pending', async () => {
+    const lock = deferred();
+    api.lockSubmission.mockReturnValue(lock.promise);
+    const user = userEvent.setup();
+    render(2, <><Lock /><SubmissionNavigation /></>);
+    await waitForIdle();
+    await user.click(screen.getByText('lock'));
+    await waitFor(() => expect(nextButton()).toBeDisabled());
+    expect(prevButton()).toBeDisabled();
+    lock.resolve({ lockStatus: lockStatuses.inProgress });
+    await waitForIdle();
+    expect(prevButton()).toBeEnabled();
+  });
+
+  it('loads the previous submission when previous button is clicked', async () => {
+    const user = userEvent.setup();
+    render(2);
+    await waitForIdle();
+    await user.click(prevButton());
+    expect(screen.getByText('2 of 5')).toBeInTheDocument();
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenLastCalledWith('u2'));
+  });
+
+  it('loads the next submission when next button is clicked', async () => {
+    const user = userEvent.setup();
+    render(2);
+    await waitForIdle();
+    await user.click(nextButton());
+    expect(screen.getByText('4 of 5')).toBeInTheDocument();
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenLastCalledWith('u4'));
   });
 });

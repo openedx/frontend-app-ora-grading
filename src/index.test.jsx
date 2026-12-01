@@ -5,6 +5,8 @@ import {
   mergeConfig,
   subscribe,
 } from '@edx/frontend-platform';
+import { AppProvider } from '@edx/frontend-platform/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import messages from './i18n';
 import * as app from '.';
@@ -61,10 +63,20 @@ describe('app registry', () => {
     window.document.getElementById = getElement;
   });
 
-  test('subscribe: APP_READY.  links App to root element', () => {
+  test('subscribe: APP_READY.  links App to root element, under a QueryClientProvider', () => {
     const callArgs = subscribe.mock.calls[0];
     expect(callArgs[0]).toEqual(APP_READY);
     callArgs[1]();
+    expect(mockCreateRoot).toHaveBeenCalledWith({ id: 'root' });
+    const tree = mockRender.mock.calls[0][0];
+    const queryProvider = tree.props.children;
+    expect(queryProvider.type).toEqual(QueryClientProvider);
+    expect(queryProvider.props.client).toBe(app.queryClient);
+    expect(app.queryClient).toBeInstanceOf(QueryClient);
+    const appProvider = queryProvider.props.children;
+    expect(appProvider.type).toEqual(AppProvider);
+    expect(appProvider.props.store).toBeUndefined();
+    expect(appProvider.props.children.type).toEqual('App');
   });
   test('subscribe: APP_INIT_ERROR.  snapshot: displays an ErrorPage to root element', () => {
     const callArgs = subscribe.mock.calls[1];

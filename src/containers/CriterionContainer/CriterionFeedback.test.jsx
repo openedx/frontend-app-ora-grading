@@ -1,129 +1,161 @@
-import React from 'react';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { actions, selectors } from 'data/redux';
+import { useGrading } from 'data/hooks';
 import {
   feedbackRequirement,
   gradeStatuses,
+  lockStatuses,
 } from 'data/services/lms/constants';
-import {
-  CriterionFeedback,
-  mapStateToProps,
-  mapDispatchToProps,
-} from './CriterionFeedback';
-import { renderWithIntl } from '../../testUtils';
+import { renderWithProviders } from 'test/renderWithProviders';
 
-jest.mock('data/redux/app/selectors', () => ({
-  rubric: {
-    criterionFeedbackConfig: jest.fn((...args) => ({
-      rubricCriterionFeedbackConfig: args,
-    })),
-  },
+import CriterionFeedbackDefault, { CriterionFeedback } from './CriterionFeedback';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
-jest.mock('data/redux/grading/selectors', () => ({
-  selected: {
-    criterionFeedback: jest.fn((...args) => ({
-      selectedCriterionFeedback: args,
-    })),
+
+const submissionUUID = 'submission-uuid';
+const makeInitializeData = (feedback) => ({
+  isEnabled: true,
+  courseMetadata: { courseId: 'course-id' },
+  oraMetadata: {
+    name: 'ora',
+    type: 'individual',
+    prompts: [],
+    rubricConfig: {
+      feedback: 'optional',
+      feedbackPrompt: 'Overall prompt',
+      criteria: [
+        {
+          orderNum: 0, name: 'other', feedback: 'optional', options: [],
+        },
+        {
+          orderNum: 1, name: 'c1', feedback, options: [{ name: 'a', label: 'A', points: 1 }],
+        },
+      ],
+    },
   },
-  validation: {
-    criterionFeedbackIsInvalid: jest.fn((...args) => ({
-      selectedFeedbackIsInvalid: args,
-    })),
+  submissions: { [submissionUUID]: { submissionUUID, username: 'user' } },
+});
+const draft = (feedback) => ({
+  overallFeedback: '',
+  criteria: [
+    {
+      name: 'other', orderNum: 0, feedback: '', selectedOption: '',
+    },
+    {
+      name: 'c1', orderNum: 1, feedback, selectedOption: 'a',
+    },
+  ],
+});
+const inProgress = { lockStatus: lockStatuses.inProgress, gradeStatus: gradeStatuses.ungraded };
+const graded = {
+  lockStatus: lockStatuses.unlocked,
+  gradeStatus: gradeStatuses.graded,
+  gradeData: { criteria: [{}, { selectedOption: 'a', feedback: 'saved value' }] },
+};
+
+const SubmitGrade = () => {
+  const { submitGrade } = useGrading();
+  return <button type="button" onClick={submitGrade}>submit</button>;
+};
+
+const renderFeedback = ({
+  config = feedbackRequirement.optional,
+  isGrading = true,
+  value = 'criterion value',
+} = {}) => renderWithProviders(
+  <>
+    <CriterionFeedback orderNum={1} isGrading={isGrading} />
+    <SubmitGrade />
+  </>,
+  {
+    initializeData: makeInitializeData(config),
+    submissions: { [submissionUUID]: isGrading ? inProgress : graded },
+    gradingState: {
+      selection: [submissionUUID],
+      activeIndex: 0,
+      showReview: true,
+      gradingData: isGrading ? { [submissionUUID]: draft(value) } : {},
+    },
   },
-}));
+);
 
 describe('Criterion Feedback', () => {
-  const props = {
-    orderNum: 1,
-    config: 'config string',
-    isGrading: true,
-    value: 'criterion value',
-    gradeStatus: gradeStatuses.ungraded,
-    setValue: jest.fn().mockName('this.props.setValue'),
-    isInvalid: false,
-  };
+  it('exports the same component as named and default', () => {
+    expect(CriterionFeedbackDefault).toBe(CriterionFeedback);
+  });
 
-  describe('component', () => {
-    describe('render', () => {
-      it('shows a non-disabled input when grading', () => {
-        renderWithIntl(<CriterionFeedback {...props} />);
-        const input = screen.getByTestId('criterion-feedback-input');
-        expect(input).toBeInTheDocument();
-        expect(input).not.toBeDisabled();
-        expect(input).toHaveValue(props.value);
-      });
-
-      it('shows a disabled input when not grading', () => {
-        renderWithIntl(
-          <CriterionFeedback {...props} isGrading={false} gradeStatus={gradeStatuses.graded} />,
-        );
-        const input = screen.getByTestId('criterion-feedback-input');
-        expect(input).toBeInTheDocument();
-        expect(input).toBeDisabled();
-        expect(input).toHaveValue(props.value);
-      });
-
-      it('displays an error message when feedback is invalid', () => {
-        renderWithIntl(<CriterionFeedback {...props} isInvalid />);
-        expect(screen.getByTestId('criterion-feedback-error-msg')).toBeInTheDocument();
-      });
-
-      it('does not render anything when config is set to disabled', () => {
-        const { container } = renderWithIntl(
-          <CriterionFeedback {...props} config={feedbackRequirement.disabled} />,
-        );
-        expect(container.firstChild).toBeNull();
-      });
+  describe('render', () => {
+    it('shows a non-disabled input with the draft value when grading', () => {
+      renderFeedback();
+      const input = screen.getByTestId('criterion-feedback-input');
+      expect(input).not.toBeDisabled();
+      expect(input).toHaveValue('criterion value');
     });
 
-    describe('behavior', () => {
-      it('calls setValue when input value changes', async () => {
-        renderWithIntl(<CriterionFeedback {...props} />);
-        const user = userEvent.setup();
-        const input = screen.getByTestId('criterion-feedback-input');
-        await user.clear(input);
-        expect(props.setValue).toHaveBeenCalledWith({
-          value: '',
-          orderNum: props.orderNum,
-        });
-      });
+    it('shows a disabled input with the saved value when not grading', () => {
+      renderFeedback({ isGrading: false });
+      const input = screen.getByTestId('criterion-feedback-input');
+      expect(input).toBeDisabled();
+      expect(input).toHaveValue('saved value');
+    });
+
+    it('labels optional feedback as optional, editable while grading', () => {
+      renderFeedback();
+      expect(screen.getByText('Add comments (Optional)')).toBeInTheDocument();
+    });
+
+    it('labels read-only feedback when not grading', () => {
+      renderFeedback({ isGrading: false });
+      expect(screen.getByText('Comments (Optional)')).toBeInTheDocument();
+    });
+
+    it('does not label required feedback as optional', () => {
+      renderFeedback({ config: feedbackRequirement.required });
+      expect(screen.getByText('Add comments')).toBeInTheDocument();
+      expect(screen.queryByText(/Optional/)).not.toBeInTheDocument();
+    });
+
+    it('does not render anything when config is set to disabled', () => {
+      renderFeedback({ config: feedbackRequirement.disabled });
+      expect(screen.queryByTestId('criterion-feedback-input')).not.toBeInTheDocument();
     });
   });
 
-  describe('mapStateToProps', () => {
-    const testState = { arbitraryState: 'some data' };
-    const ownProps = { orderNum: props.orderNum };
-    let mapped;
-    beforeEach(() => {
-      mapped = mapStateToProps(testState, ownProps);
+  describe('validation', () => {
+    it('displays an error message when required feedback is missing on submit', async () => {
+      const user = userEvent.setup();
+      renderFeedback({ config: feedbackRequirement.required, value: '' });
+      expect(screen.queryByTestId('criterion-feedback-error-msg')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'submit' }));
+      expect(screen.getByTestId('criterion-feedback-error-msg')).toHaveTextContent('The feedback is required');
     });
-    it('gets config from selectors.app.rubric.criterionFeedbackConfig', () => {
-      expect(mapped.config).toEqual(
-        selectors.app.rubric.criterionFeedbackConfig(testState, ownProps),
-      );
-    });
-    it('gets value from selectors.grading.selected.criterionFeedback', () => {
-      expect(mapped.value).toEqual(
-        selectors.grading.selected.criterionFeedback(testState, ownProps),
-      );
-    });
-    it('gets isInvalid from selectors.grading.validation.criterionFeedbackIsInvalid', () => {
-      expect(mapped.isInvalid).toEqual(
-        selectors.grading.validation.criterionFeedbackIsInvalid(
-          testState,
-          ownProps,
-        ),
-      );
+
+    it('does not display an error message when the feedback is valid', async () => {
+      const user = userEvent.setup();
+      renderFeedback({ config: feedbackRequirement.required });
+      await user.click(screen.getByRole('button', { name: 'submit' }));
+      expect(screen.queryByTestId('criterion-feedback-error-msg')).not.toBeInTheDocument();
     });
   });
 
-  describe('mapDispatchToProps', () => {
-    it('maps actions.grading.setCriterionFeedback to setValue prop', () => {
-      expect(mapDispatchToProps.setValue).toEqual(
-        actions.grading.setCriterionFeedback,
-      );
+  describe('behavior', () => {
+    it('updates the draft as the grader types', async () => {
+      const user = userEvent.setup();
+      renderFeedback();
+      const input = screen.getByTestId('criterion-feedback-input');
+      await user.clear(input);
+      expect(input).toHaveValue('');
+      await user.type(input, 'new feedback');
+      expect(input).toHaveValue('new feedback');
     });
   });
 });

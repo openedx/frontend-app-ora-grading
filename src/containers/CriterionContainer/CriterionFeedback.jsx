@@ -1,12 +1,16 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { connect } from 'react-redux';
 
 import { Form } from '@openedx/paragon';
 import { useIntl } from '@edx/frontend-platform/i18n';
 
 import { feedbackRequirement } from 'data/services/lms/constants';
-import { actions, selectors } from 'data/redux';
+import {
+  useGrading,
+  useRubricConfig,
+  useSelectedSubmission,
+  useValidation,
+} from 'data/hooks';
 import messages from './messages';
 
 /**
@@ -15,12 +19,12 @@ import messages from './messages';
 export const CriterionFeedback = ({
   orderNum,
   isGrading,
-  config,
-  setValue,
-  value,
-  isInvalid,
 }) => {
   const intl = useIntl();
+  const config = useRubricConfig().criterionFeedbackConfig(orderNum);
+  const value = useSelectedSubmission().criterionFeedback(orderNum);
+  const isInvalid = useValidation().criterionFeedbackIsInvalid(orderNum);
+  const { setCriterionFeedback: setValue } = useGrading();
 
   const onChange = (event) => {
     setValue({
@@ -63,28 +67,9 @@ export const CriterionFeedback = ({
   );
 };
 
-CriterionFeedback.defaultProps = {
-  value: '',
-};
-
 CriterionFeedback.propTypes = {
   orderNum: PropTypes.number.isRequired,
   isGrading: PropTypes.bool.isRequired,
-  // redux
-  config: PropTypes.string.isRequired,
-  setValue: PropTypes.func.isRequired,
-  value: PropTypes.string,
-  isInvalid: PropTypes.bool.isRequired,
 };
 
-export const mapStateToProps = (state, { orderNum }) => ({
-  config: selectors.app.rubric.criterionFeedbackConfig(state, { orderNum }),
-  value: selectors.grading.selected.criterionFeedback(state, { orderNum }),
-  isInvalid: selectors.grading.validation.criterionFeedbackIsInvalid(state, { orderNum }),
-});
-
-export const mapDispatchToProps = {
-  setValue: actions.grading.setCriterionFeedback,
-};
-
-export default connect(mapStateToProps, mapDispatchToProps)(CriterionFeedback);
+export default CriterionFeedback;

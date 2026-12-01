@@ -1,5 +1,4 @@
 import React from 'react';
-import { useDispatch } from 'react-redux';
 
 import { useIntl } from '@edx/frontend-platform/i18n';
 
@@ -12,13 +11,12 @@ import ReviewError from '../ReviewError';
  */
 export const SubmitErrors = () => {
   const intl = useIntl();
-  const dispatch = useDispatch();
   const {
     show,
     reviewActions,
     headingMessage,
     content,
-  } = rendererHooks({ dispatch, intl });
+  } = rendererHooks({ intl });
   if (!show) { return null; }
   return (
     <ReviewError

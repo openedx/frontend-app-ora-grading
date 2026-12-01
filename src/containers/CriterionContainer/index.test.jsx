@@ -1,156 +1,135 @@
-import { render, screen } from '@testing-library/react';
-import PropTypes from 'prop-types';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { selectors } from 'data/redux';
-import { gradeStatuses } from 'data/services/lms/constants';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { renderWithProviders } from 'test/renderWithProviders';
 
-import { CriterionContainer, mapStateToProps } from '.';
+import CriterionContainerDefault, { CriterionContainer } from '.';
 
-const MockRadioCriterion = ({ orderNum, isGrading }) => (
-  <div data-testid="radio-criterion-component">
-    RadioCriterion Component (orderNum={orderNum}, isGrading={String(isGrading)})
-  </div>
-);
-
-MockRadioCriterion.propTypes = {
-  orderNum: PropTypes.number.isRequired,
-  isGrading: PropTypes.bool.isRequired,
-};
-
-const MockReviewCriterion = ({ orderNum }) => (
-  <div data-testid="review-criterion-component">
-    ReviewCriterion Component (orderNum={orderNum})
-  </div>
-);
-
-MockReviewCriterion.propTypes = {
-  orderNum: PropTypes.number.isRequired,
-};
-
-const MockCriterionFeedback = ({ orderNum, isGrading }) => (
-  <div data-testid="criterion-feedback-component">
-    CriterionFeedback Component (orderNum={orderNum}, isGrading={String(isGrading)})
-  </div>
-);
-
-MockCriterionFeedback.propTypes = {
-  orderNum: PropTypes.number.isRequired,
-  isGrading: PropTypes.bool.isRequired,
-};
-
-const MockInfoPopover = ({ children }) => (
-  <div data-testid="info-popover">{children}</div>
-);
-
-MockInfoPopover.propTypes = {
-  children: PropTypes.node.isRequired,
-};
-
-jest.mock('data/redux/app/selectors', () => ({
-  rubric: {
-    criterionConfig: jest.fn((...args) => ({
-      rubricCriterionConfig: args,
-    })),
-  },
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
-jest.mock('data/redux/grading/selectors', () => ({
-  selected: {
-    gradeStatus: jest.fn((...args) => ({ selectedGradeStatus: args })),
-  },
-}));
-
-jest.mock('./RadioCriterion', () => jest.fn((props) => MockRadioCriterion(props)));
-jest.mock('./ReviewCriterion', () => jest.fn((props) => MockReviewCriterion(props)));
-jest.mock('./CriterionFeedback', () => jest.fn((props) => MockCriterionFeedback(props)));
-jest.mock('components/InfoPopover', () => jest.fn((props) => MockInfoPopover(props)));
-
-describe('Criterion Container', () => {
-  const props = {
-    isGrading: true,
-    orderNum: 1,
-    config: {
-      prompt: 'prompt',
+const submissionUUID = 'submission-uuid';
+const rubricConfig = {
+  feedback: 'optional',
+  feedbackPrompt: 'Overall prompt',
+  criteria: [
+    {
+      orderNum: 0, name: 'other', feedback: 'optional', options: [],
+    },
+    {
+      orderNum: 1,
       name: 'random name',
-      feedback: 'feedback mock',
+      prompt: 'prompt',
+      feedback: 'optional',
       options: [
         {
-          explanation: 'explanation',
-          feedback: 'option feedback',
-          label: 'this label',
-          name: 'option name',
-          points: 2,
+          explanation: 'explanation', label: 'this label', name: 'option name', points: 2,
         },
         {
-          explanation: 'explanation 2',
-          feedback: 'option feedback 2',
-          label: 'this label 2',
-          name: 'option name 2',
-          points: 1,
+          explanation: 'explanation 2', label: 'this label 2', name: 'option name 2', points: 1,
         },
       ],
     },
-    gradeStatus: gradeStatuses.ungraded,
-  };
+  ],
+};
+const initializeData = {
+  isEnabled: true,
+  courseMetadata: { courseId: 'course-id' },
+  oraMetadata: {
+    name: 'ora', type: 'individual', prompts: [], rubricConfig,
+  },
+  submissions: { [submissionUUID]: { submissionUUID, username: 'user' } },
+};
+const draft = {
+  overallFeedback: '',
+  criteria: [
+    {
+      name: 'other', orderNum: 0, feedback: '', selectedOption: '',
+    },
+    {
+      name: 'random name', orderNum: 1, feedback: 'draft feedback', selectedOption: 'option name',
+    },
+  ],
+};
+const submissions = {
+  grading: { lockStatus: lockStatuses.inProgress, gradeStatus: gradeStatuses.ungraded },
+  ungraded: { lockStatus: lockStatuses.unlocked, gradeStatus: gradeStatuses.ungraded },
+  graded: {
+    lockStatus: lockStatuses.unlocked,
+    gradeStatus: gradeStatuses.graded,
+    gradeData: {
+      overallFeedback: '',
+      criteria: [{}, { selectedOption: 'option name 2', feedback: 'saved feedback' }],
+    },
+  },
+};
 
-  describe('component rendering', () => {
-    it('displays the criterion prompt', () => {
-      render(<CriterionContainer {...props} />);
-      expect(screen.getByText('prompt')).toBeInTheDocument();
-    });
+const renderContainer = (status, isGrading) => renderWithProviders(
+  <CriterionContainer orderNum={1} isGrading={isGrading} />,
+  {
+    initializeData,
+    submissions: { [submissionUUID]: submissions[status] },
+    gradingState: {
+      selection: [submissionUUID],
+      activeIndex: 0,
+      showReview: true,
+      gradingData: isGrading ? { [submissionUUID]: draft } : {},
+    },
+  },
+);
 
-    it('displays all option explanations in the info popover', () => {
-      render(<CriterionContainer {...props} />);
-      const infoPopover = screen.getByTestId('info-popover');
-      expect(infoPopover).toHaveTextContent('explanation');
-      expect(infoPopover).toHaveTextContent('explanation 2');
-      expect(infoPopover).toHaveTextContent('this label');
-      expect(infoPopover).toHaveTextContent('this label 2');
-    });
-
-    it('renders RadioCriterion when is ungraded and is grading', () => {
-      render(<CriterionContainer {...props} />);
-      expect(screen.getByTestId('radio-criterion-component')).toBeInTheDocument();
-      expect(screen.queryByTestId('review-criterion-component')).not.toBeInTheDocument();
-    });
-
-    it('renders ReviewCriterion when is ungraded and is not grading', () => {
-      render(<CriterionContainer {...props} isGrading={false} />);
-      expect(screen.getByTestId('review-criterion-component')).toBeInTheDocument();
-      expect(screen.queryByTestId('radio-criterion-component')).not.toBeInTheDocument();
-    });
-
-    it('renders RadioCriterion when is graded and is not grading', () => {
-      render(<CriterionContainer {...props} isGrading={false} gradeStatus={gradeStatuses.graded} />);
-      expect(screen.getByTestId('radio-criterion-component')).toBeInTheDocument();
-      expect(screen.queryByTestId('review-criterion-component')).not.toBeInTheDocument();
-    });
-
-    it('renders CriterionFeedback component', () => {
-      render(<CriterionContainer {...props} />);
-      expect(screen.getByTestId('criterion-feedback-component')).toBeInTheDocument();
-    });
+describe('Criterion Container', () => {
+  it('exports the same component as named and default', () => {
+    expect(CriterionContainerDefault).toBe(CriterionContainer);
   });
 
-  describe('mapStateToProps', () => {
-    const testState = { arbitraryState: 'some data' };
-    const ownProps = { orderNum: props.orderNum };
-    let mapped;
+  it('displays the criterion prompt', () => {
+    renderContainer('grading', true);
+    expect(screen.getByText('prompt')).toBeInTheDocument();
+  });
 
-    beforeEach(() => {
-      mapped = mapStateToProps(testState, ownProps);
-    });
+  it('displays all option labels and explanations in the info popover', async () => {
+    const user = userEvent.setup();
+    renderContainer('grading', true);
+    await user.click(screen.getByTestId('esg-help-icon'));
+    const options = screen.getAllByTestId('help-popover-option');
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveTextContent('this label');
+    expect(options[0]).toHaveTextContent('explanation');
+    expect(options[1]).toHaveTextContent('this label 2');
+    expect(options[1]).toHaveTextContent('explanation 2');
+  });
 
-    it('maps rubric criterion config to props', () => {
-      expect(mapped.config).toEqual(
-        selectors.app.rubric.criterionConfig(testState, ownProps),
-      );
-    });
+  it('renders the radio criterion when ungraded and grading', () => {
+    renderContainer('grading', true);
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getByRole('radio', { name: 'this label' })).toBeChecked();
+    expect(screen.queryByTestId('criteria-option')).not.toBeInTheDocument();
+  });
 
-    it('maps grading status to props', () => {
-      expect(mapped.gradeStatus).toEqual(
-        selectors.grading.selected.gradeStatus(testState),
-      );
-    });
+  it('renders the review criterion when ungraded and not grading', () => {
+    renderContainer('ungraded', false);
+    expect(screen.getAllByTestId('criteria-option')).toHaveLength(2);
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('renders the read-only radio criterion when graded and not grading', () => {
+    renderContainer('graded', false);
+    expect(screen.queryByTestId('criteria-option')).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'this label 2' })).toBeChecked();
+    screen.getAllByRole('radio').forEach((radio) => expect(radio).toBeDisabled());
+  });
+
+  it('renders the criterion feedback', () => {
+    renderContainer('grading', true);
+    expect(screen.getByTestId('criterion-feedback-input')).toHaveValue('draft feedback');
   });
 });

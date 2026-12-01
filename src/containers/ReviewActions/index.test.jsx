@@ -1,165 +1,105 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { actions, selectors } from 'data/redux';
-import { RequestKeys } from 'data/constants/requests';
-import { renderWithIntl } from '../../testUtils';
-import { ReviewActions, mapStateToProps, mapDispatchToProps } from '.';
 
-jest.mock('data/redux', () => ({
-  actions: {
-    app: {
-      toggleShowRubric: jest.fn().mockName('actions.app.toggleShowRubric'),
-    },
-  },
-  selectors: {
-    app: {
-      showRubric: jest.fn(state => state.showRubric).mockName('selectors.app.showRubric'),
-    },
-    grading: {
-      selected: {
-        userDisplay: jest.fn(state => state.userDisplay).mockName('selectors.grading.selected.userDisplay'),
-        gradingStatus: jest.fn(state => state.gradingStatus).mockName('selectors.grading.selected.gradingStatus'),
-        score: jest.fn(state => state.score).mockName('selectors.grading.selected.score'),
-        gradeStatus: jest.fn(state => state.gradeStatus).mockName('selectors.grading.selected.gradeStatus'),
-      },
-      selectionLength: jest.fn(state => state.selectionLength).mockName('selectors.grading.selectionLength'),
-      activeIndex: jest.fn(() => 0).mockName('selectors.grading.activeIndex'),
-      next: {
-        doesExist: jest.fn(() => false).mockName('selectors.grading.next.doesExist'),
-      },
-      prev: {
-        doesExist: jest.fn(() => false).mockName('selectors.grading.prev.doesExist'),
-      },
-    },
-    requests: {
-      isCompleted: jest.fn((state, { requestKey }) => state.requests?.[requestKey]).mockName('selectors.requests.isCompleted'),
-      isPending: jest.fn(() => false).mockName('selectors.requests.isPending'),
-      allowNavigation: jest.fn(() => true).mockName('selectors.requests.allowNavigation'),
-    },
-  },
-  thunkActions: {
-    app: {
-      toggleShowRubric: jest.fn().mockName('thunkActions.app.toggleShowRubric'),
-    },
-    grading: {
-      loadNext: jest.fn().mockName('thunkActions.grading.loadNext'),
-      loadPrev: jest.fn().mockName('thunkActions.grading.loadPrev'),
-      startGrading: jest.fn().mockName('thunkActions.grading.startGrading'),
-      cancelGrading: jest.fn().mockName('thunkActions.grading.cancelGrading'),
-    },
-  },
+import api from 'data/services/lms/api';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { renderWithProviders } from 'test/renderWithProviders';
+
+import { ReviewActions } from '.';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
 
 jest.mock('./components/StartGradingButton', () => {
   const MockStartGradingButton = () => null;
   return MockStartGradingButton;
 });
-
 jest.mock('./components/SubmissionNavigation', () => {
   const MockSubmissionNavigation = () => null;
   return MockSubmissionNavigation;
 });
 
+const initializeData = (type = 'individual') => ({
+  isEnabled: true,
+  courseMetadata: { courseId: 'course-id' },
+  oraMetadata: {
+    name: 'ora', type, prompts: [], rubricConfig: { feedback: 'optional', criteria: [] },
+  },
+  submissions: {
+    u1: {
+      submissionUUID: 'u1',
+      username: 'test-userDisplay',
+      teamName: 'test-team',
+      dateSubmitted: '1',
+      gradeStatus: gradeStatuses.graded,
+      lockStatus: lockStatuses.unlocked,
+    },
+  },
+});
+const submission = (overrides = {}) => ({
+  gradeStatus: gradeStatuses.graded,
+  lockStatus: lockStatuses.unlocked,
+  gradeData: { score: { pointsEarned: 3, pointsPossible: 10 } },
+  response: { text: 'response', files: [] },
+  ...overrides,
+});
+const openState = { selection: ['u1'], activeIndex: 0, showReview: true };
+const render = ({ type, ...options } = {}) => renderWithProviders(<ReviewActions />, {
+  initializeData: initializeData(type),
+  gradingState: openState,
+  ...options,
+});
+
 describe('ReviewActions component', () => {
-  describe('component', () => {
-    const props = {
-      gradingStatus: 'ungraded',
-      userDisplay: 'test-userDisplay',
-      showRubric: false,
-      score: { pointsEarned: 3, pointsPossible: 10 },
-      toggleShowRubric: jest.fn(),
-    };
-
-    beforeEach(() => {
-      jest.clearAllMocks();
-    });
-
-    it('displays user display name', () => {
-      renderWithIntl(<ReviewActions {...props} />);
-      expect(screen.getByText('test-userDisplay')).toBeInTheDocument();
-    });
-
-    it('does not show rubric button when not loaded', () => {
-      renderWithIntl(<ReviewActions {...props} />);
-      const buttons = screen.queryAllByRole('button');
-      expect(buttons).toHaveLength(0);
-    });
-
-    it('shows rubric button when loaded', () => {
-      renderWithIntl(<ReviewActions {...props} isLoaded />);
-      const buttons = screen.getAllByRole('button');
-      expect(buttons.length).toBeGreaterThan(0);
-    });
-
-    it('calls toggleShowRubric when button is clicked', async () => {
-      renderWithIntl(<ReviewActions {...props} isLoaded />);
-      const button = screen.getByRole('button');
-      const user = userEvent.setup();
-      await user.click(button);
-      expect(props.toggleShowRubric).toHaveBeenCalledTimes(1);
-    });
-
-    it('displays points when pointsPossible is provided', () => {
-      renderWithIntl(<ReviewActions {...props} />);
-      const pointsElement = screen.getByText('Score: 3/10');
-      expect(pointsElement).toBeInTheDocument();
-    });
-
-    it('does not display points when pointsPossible is not provided', () => {
-      const propsWithoutPoints = {
-        ...props,
-        score: { pointsEarned: 3, pointsPossible: null },
-      };
-      renderWithIntl(<ReviewActions {...propsWithoutPoints} />);
-      const pointsElement = screen.queryByText(text => text.includes('3'));
-      expect(pointsElement).toBeNull();
-    });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    api.fetchSubmission.mockResolvedValue(submission());
   });
-  describe('mapStateToProps', () => {
-    let mapped;
-    const testState = {
-      showRubric: true,
-      userDisplay: 'test-user',
-      gradingStatus: 'test-status',
-      score: { pointsEarned: 5, pointsPossible: 10 },
-      requests: { [RequestKeys.fetchSubmission]: true },
-    };
 
-    beforeEach(() => {
-      mapped = mapStateToProps(testState);
-    });
-
-    it('maps isLoaded from requests.isCompleted for fetchSubmissions', () => {
-      expect(selectors.requests.isCompleted).toHaveBeenCalledWith(
-        testState,
-        { requestKey: RequestKeys.fetchSubmission },
-      );
-      expect(mapped.isLoaded).toBe(true);
-    });
-
-    it('maps userDisplay from grading.selected.userDisplay', () => {
-      expect(selectors.grading.selected.userDisplay).toHaveBeenCalledWith(testState);
-      expect(mapped.userDisplay).toBe('test-user');
-    });
-
-    it('maps gradingStatus from grading.selected.gradingStatus', () => {
-      expect(selectors.grading.selected.gradingStatus).toHaveBeenCalledWith(testState);
-      expect(mapped.gradingStatus).toBe('test-status');
-    });
-
-    it('maps score from grading.selected.score', () => {
-      expect(selectors.grading.selected.score).toHaveBeenCalledWith(testState);
-      expect(mapped.score).toEqual({ pointsEarned: 5, pointsPossible: 10 });
-    });
-
-    it('maps showRubric from app.showRubric', () => {
-      expect(selectors.app.showRubric).toHaveBeenCalledWith(testState);
-      expect(mapped.showRubric).toBe(true);
-    });
+  it('displays the username for an individual ORA', () => {
+    render();
+    expect(screen.getByText('test-userDisplay')).toBeInTheDocument();
   });
-  describe('mapDispatchToProps', () => {
-    it('maps toggleShowRubric to actions.app.toggleShowRubric', () => {
-      expect(mapDispatchToProps.toggleShowRubric).toEqual(actions.app.toggleShowRubric);
-    });
+
+  it('displays the team name for a team ORA', () => {
+    render({ type: 'team' });
+    expect(screen.getByText('test-team')).toBeInTheDocument();
+  });
+
+  it('does not show the rubric button until the submission is loaded', async () => {
+    api.fetchSubmission.mockReturnValue(new Promise(() => {}));
+    render();
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalled());
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('shows the rubric button when loaded, and toggles the rubric', async () => {
+    const user = userEvent.setup();
+    render();
+    const button = await screen.findByRole('button', { name: 'Show Rubric' });
+    await user.click(button);
+    expect(screen.getByRole('button', { name: 'Hide Rubric' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hide Rubric' }));
+    expect(screen.getByRole('button', { name: 'Show Rubric' })).toBeInTheDocument();
+  });
+
+  it('displays the grading status and the score once loaded', async () => {
+    render();
+    expect(await screen.findByText('Score: 3/10')).toBeInTheDocument();
+    expect(screen.getByText('Grading Completed')).toBeInTheDocument();
+  });
+
+  it('does not display points when pointsPossible is not provided', async () => {
+    api.fetchSubmission.mockResolvedValue(submission({ gradeData: null }));
+    render();
+    await screen.findByRole('button', { name: 'Show Rubric' });
+    expect(screen.queryByText(/Score:/)).toBeNull();
   });
 });

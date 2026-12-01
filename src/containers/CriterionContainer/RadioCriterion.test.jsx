@@ -1,133 +1,138 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { actions, selectors } from 'data/redux';
-import {
-  RadioCriterion,
-  mapDispatchToProps,
-  mapStateToProps,
-} from './RadioCriterion';
-import { renderWithIntl } from '../../testUtils';
+import { useGrading } from 'data/hooks';
+import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
+import { renderWithProviders } from 'test/renderWithProviders';
 
-jest.mock('data/redux/app/selectors', () => ({
-  rubric: {
-    criterionConfig: jest.fn((...args) => ({
-      rubricCriterionConfig: args,
-    })),
-  },
+import RadioCriterionDefault, { RadioCriterion } from './RadioCriterion';
+
+jest.mock('data/services/lms/api', () => ({
+  initializeApp: jest.fn(),
+  fetchSubmission: jest.fn(),
+  lockSubmission: jest.fn(),
+  unlockSubmission: jest.fn(),
+  batchUnlockSubmissions: jest.fn(),
+  updateGrade: jest.fn(),
+  fetchSubmissionFiles: jest.fn(),
 }));
-jest.mock('data/redux/grading/selectors', () => ({
-  selected: {
-    criterionSelectedOption: jest.fn((...args) => ({
-      selectedCriterionSelectedOption: args,
-    })),
+
+const submissionUUID = 'submission-uuid';
+const options = [
+  {
+    explanation: 'explanation', label: 'this label', name: 'option name', points: 1,
   },
-  validation: {
-    criterionSelectedOptionIsInvalid: jest.fn((...args) => ({
-      selectedCriterionSelectedOptionIsInvalid: args,
-    })),
+  {
+    explanation: 'explanation 2', label: 'this label 2', name: 'option name 2', points: 2,
   },
-}));
+];
+const rubricConfig = {
+  feedback: 'optional',
+  feedbackPrompt: 'Overall prompt',
+  criteria: [
+    {
+      orderNum: 0, name: 'other', feedback: 'optional', options: [],
+    },
+    {
+      orderNum: 1, name: 'random name', prompt: 'prompt', feedback: 'optional', options,
+    },
+  ],
+};
+const initializeData = {
+  isEnabled: true,
+  courseMetadata: { courseId: 'course-id' },
+  oraMetadata: {
+    name: 'ora', type: 'individual', prompts: [], rubricConfig,
+  },
+  submissions: { [submissionUUID]: { submissionUUID, username: 'user' } },
+};
+const draft = (selectedOption) => ({
+  overallFeedback: '',
+  criteria: [
+    {
+      name: 'other', orderNum: 0, feedback: '', selectedOption: '',
+    },
+    {
+      name: 'random name', orderNum: 1, feedback: '', selectedOption,
+    },
+  ],
+});
+const inProgress = { lockStatus: lockStatuses.inProgress, gradeStatus: gradeStatuses.ungraded };
+const graded = {
+  lockStatus: lockStatuses.unlocked,
+  gradeStatus: gradeStatuses.graded,
+  gradeData: { criteria: [{}, { selectedOption: 'option name 2' }] },
+};
+
+const SubmitGrade = () => {
+  const { submitGrade } = useGrading();
+  return <button type="button" onClick={submitGrade}>submit</button>;
+};
+
+const renderRadio = ({ isGrading = true, selectedOption = 'option name' } = {}) => (
+  renderWithProviders(
+    <>
+      <RadioCriterion orderNum={1} isGrading={isGrading} />
+      <SubmitGrade />
+    </>,
+    {
+      initializeData,
+      submissions: { [submissionUUID]: isGrading ? inProgress : graded },
+      gradingState: {
+        selection: [submissionUUID],
+        activeIndex: 0,
+        showReview: true,
+        gradingData: isGrading ? { [submissionUUID]: draft(selectedOption) } : {},
+      },
+    },
+  )
+);
+
+const errorMessage = 'Rubric selection is required';
 
 describe('Radio Criterion Container', () => {
-  const props = {
-    orderNum: 1,
-    isGrading: true,
-    config: {
-      prompt: 'prompt',
-      name: 'random name',
-      feedback: 'feedback mock',
-      options: [
-        {
-          explanation: 'explanation',
-          feedback: 'option feedback',
-          label: 'this label',
-          name: 'option name',
-          points: 1,
-        },
-        {
-          explanation: 'explanation 2',
-          feedback: 'option feedback 2',
-          label: 'this label 2',
-          name: 'option name 2',
-          points: 2,
-        },
-      ],
-    },
-    data: 'option name',
-    setCriterionOption: jest.fn().mockName('this.props.setCriterionOption'),
-    isInvalid: false,
-  };
-
-  describe('component rendering', () => {
-    it('should render radio buttons that are enabled when in grading mode', () => {
-      const { container } = renderWithIntl(<RadioCriterion {...props} />);
-
-      const radioButtons = container.querySelectorAll('input[type="radio"]');
-      expect(radioButtons.length).toEqual(props.config.options.length);
-
-      radioButtons.forEach(button => {
-        expect(button).not.toBeDisabled();
-      });
-    });
-
-    it('should render radio buttons that are disabled when not in grading mode', () => {
-      renderWithIntl(<RadioCriterion {...props} isGrading={false} />);
-
-      const radioButtons = screen.queryAllByRole('radio');
-      expect(radioButtons.length).toEqual(props.config.options.length);
-
-      radioButtons.forEach(button => {
-        expect(button).toBeDisabled();
-      });
-    });
-
-    it('should render an error message when the criterion is invalid', () => {
-      const { container } = renderWithIntl(<RadioCriterion {...props} isInvalid />);
-
-      const errorMessage = container.querySelector('.feedback-error-msg');
-      expect(errorMessage).toBeInTheDocument();
-    });
-
-    it('should not render an error message when the criterion is valid', () => {
-      const { container } = renderWithIntl(<RadioCriterion {...props} />);
-
-      const errorMessage = container.querySelector('.feedback-error-msg');
-      expect(errorMessage).not.toBeInTheDocument();
-    });
+  it('exports the same component as named and default', () => {
+    expect(RadioCriterionDefault).toBe(RadioCriterion);
   });
 
-  describe('mapStateToProps', () => {
-    const testState = { arbitrary: 'some data' };
-    const ownProps = { orderNum: props.orderNum };
-    let mapped;
-    beforeEach(() => {
-      mapped = mapStateToProps(testState, ownProps);
-    });
-
-    it('should properly map config from rubric criterion config selector', () => {
-      expect(mapped.config).toEqual(
-        selectors.app.rubric.criterionConfig(testState, ownProps),
-      );
-    });
-
-    it('should properly map data from selected criterion option selector', () => {
-      expect(mapped.data).toEqual(
-        selectors.grading.selected.criterionSelectedOption(testState, ownProps),
-      );
-    });
-
-    it('should properly map isInvalid from criterion validation selector', () => {
-      expect(mapped.isInvalid).toEqual(
-        selectors.grading.validation.criterionSelectedOptionIsInvalid(testState, ownProps),
-      );
-    });
+  it('renders enabled radio buttons, with points, when grading', () => {
+    renderRadio();
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(options.length);
+    radios.forEach((radio) => expect(radio).not.toBeDisabled());
+    expect(screen.getByText('1 points')).toBeInTheDocument();
+    expect(screen.getByText('2 points')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'this label' })).toBeChecked();
   });
 
-  describe('mapDispatchToProps', () => {
-    it('should map setCriterionOption action to props', () => {
-      expect(mapDispatchToProps.setCriterionOption).toEqual(
-        actions.grading.setCriterionOption,
-      );
-    });
+  it('renders disabled radio buttons with the saved selection when not grading', () => {
+    renderRadio({ isGrading: false });
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(options.length);
+    radios.forEach((radio) => expect(radio).toBeDisabled());
+    expect(screen.getByRole('radio', { name: 'this label 2' })).toBeChecked();
+  });
+
+  it('updates the draft selection when an option is clicked', async () => {
+    const user = userEvent.setup();
+    renderRadio();
+    await user.click(screen.getByRole('radio', { name: 'this label 2' }));
+    expect(screen.getByRole('radio', { name: 'this label 2' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'this label' })).not.toBeChecked();
+  });
+
+  it('renders an error message when the criterion is invalid', async () => {
+    const user = userEvent.setup();
+    renderRadio({ selectedOption: '' });
+    expect(screen.queryByText(errorMessage)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'submit' }));
+    expect(screen.getByText(errorMessage)).toBeInTheDocument();
+  });
+
+  it('does not render an error message when the criterion is valid', async () => {
+    const user = userEvent.setup();
+    renderRadio({ selectedOption: 'option name' });
+    await user.click(screen.getByRole('button', { name: 'submit' }));
+    expect(screen.queryByText(errorMessage)).not.toBeInTheDocument();
   });
 });

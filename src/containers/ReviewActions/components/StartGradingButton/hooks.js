@@ -1,10 +1,8 @@
 import React from 'react';
-import { useSelector } from 'react-redux';
 
 import { Cancel, Highlight } from '@openedx/paragon/icons';
 
-import { selectors, thunkActions } from 'data/redux';
-import { RequestKeys } from 'data/constants/requests';
+import { useGrading, useRequests, useSelectedSubmission } from 'data/hooks';
 import { gradingStatuses as statuses } from 'data/services/lms/constants';
 import { StrictDict } from 'utils';
 import * as module from './hooks';
@@ -31,20 +29,9 @@ export const state = StrictDict({
   showConfirmOverrideGrade: (val) => React.useState(val),
 });
 
-export const reduxValues = () => ({
-  gradeStatus: useSelector(selectors.grading.selected.gradeStatus),
-  gradingStatus: useSelector(selectors.grading.selected.gradingStatus),
-  gradeIsPending: useSelector((reduxState) => (
-    selectors.requests.isPending(reduxState, { requestKey: RequestKeys.submitGrade })
-  )),
-  lockIsPending: useSelector((reduxState) => (
-    selectors.requests.isPending(reduxState, { requestKey: RequestKeys.setLock })
-  )),
-});
-
 export const buttonArgs = ({
   intl,
-  dispatch,
+  startGrading,
   overrideGradeState,
   stopGradingState,
   gradingStatus,
@@ -59,25 +46,25 @@ export const buttonArgs = ({
     } else if (gradingStatus === statuses.graded) {
       overrideGradeState.setShow(true);
     } else {
-      dispatch(thunkActions.grading.startGrading());
+      startGrading();
     }
   },
 });
 
 export const overrideGradeArgs = ({
-  dispatch,
+  startGrading,
   overrideGradeState: { show, setShow },
 }) => ({
   isOpen: show,
   onCancel: () => setShow(false),
   onConfirm: () => {
     setShow(false);
-    dispatch(thunkActions.grading.startGrading());
+    startGrading();
   },
 });
 
 export const stopGradingArgs = ({
-  dispatch,
+  cancelGrading,
   isGraded,
   stopGradingState: { show, setShow },
 }) => ({
@@ -85,15 +72,12 @@ export const stopGradingArgs = ({
   onCancel: () => setShow(false),
   onConfirm: () => {
     setShow(false);
-    dispatch(thunkActions.grading.cancelGrading());
+    cancelGrading();
   },
   isOverride: isGraded,
 });
 
-export const buttonHooks = ({
-  dispatch,
-  intl,
-}) => {
+export const buttonHooks = ({ intl }) => {
   const showState = {
     stopGrading: state.showConfirmStopGrading(false),
     overrideGrade: state.showConfirmOverrideGrade(false),
@@ -107,12 +91,11 @@ export const buttonHooks = ({
     setShow: showState.stopGrading[1],
   };
 
-  const {
-    gradeStatus,
-    gradingStatus,
-    gradeIsPending,
-    lockIsPending,
-  } = module.reduxValues();
+  const { startGrading, cancelGrading } = useGrading();
+  const { gradeStatus, gradingStatus } = useSelectedSubmission();
+  const requests = useRequests();
+  const gradeIsPending = requests.submitGrade.isPending;
+  const lockIsPending = requests.setLock.isPending;
 
   const hide = gradingStatus === statuses.locked;
   if (hide) {
@@ -121,17 +104,17 @@ export const buttonHooks = ({
   return {
     hide,
     overrideGradeArgs: module.overrideGradeArgs({
-      dispatch,
+      startGrading,
       overrideGradeState,
     }),
     stopGradingArgs: module.stopGradingArgs({
-      dispatch,
+      cancelGrading,
       stopGradingState,
       isGraded: gradeStatus === statuses.graded,
     }),
     buttonArgs: module.buttonArgs({
       intl,
-      dispatch,
+      startGrading,
       stopGradingState,
       overrideGradeState,
       isPending: lockIsPending || gradeIsPending,

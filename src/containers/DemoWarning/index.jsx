@@ -1,18 +1,17 @@
 import React from 'react';
-import { connect } from 'react-redux';
-import PropTypes from 'prop-types';
 
 import { FormattedMessage } from '@edx/frontend-platform/i18n';
 import { Alert } from '@openedx/paragon';
 import { Info } from '@openedx/paragon/icons';
 
-import { selectors } from 'data/redux';
+import { useIsEnabled } from 'data/hooks';
 import messages from './messages';
 
 /**
  * <DemoWarning />
  */
-export const DemoWarning = ({ hide }) => {
+export const DemoWarning = () => {
+  const hide = useIsEnabled();
   if (hide) { return null; }
   return (
     <Alert
@@ -27,13 +26,5 @@ export const DemoWarning = ({ hide }) => {
     </Alert>
   );
 };
-DemoWarning.propTypes = {
-  hide: PropTypes.bool.isRequired,
-};
 
-export const mapStateToProps = (state) => ({
-  hide: selectors.app.isEnabled(state),
-});
-export const mapDispatchToProps = {};
-
-export default connect(mapStateToProps, mapDispatchToProps)(DemoWarning);
+export default DemoWarning;
