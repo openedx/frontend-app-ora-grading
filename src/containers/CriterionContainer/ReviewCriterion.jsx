@@ -1,10 +1,9 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import { Form, FormControlFeedback } from '@openedx/paragon';
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
+import { FormattedMessage } from '@openedx/frontend-base';
 
-import { useRubricConfig } from 'data/hooks';
+import { useRubricConfig } from '@src/data/hooks';
 import messages from './messages';
 
 /**

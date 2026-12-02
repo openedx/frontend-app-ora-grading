@@ -1,12 +1,11 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import { Form } from '@openedx/paragon';
 
-import { useRubricConfig, useSelectedSubmission } from 'data/hooks';
-import { gradeStatuses } from 'data/services/lms/constants';
+import { useRubricConfig, useSelectedSubmission } from '@src/data/hooks';
+import { gradeStatuses } from '@src/data/services/lms/constants';
 
-import InfoPopover from 'components/InfoPopover';
+import InfoPopover from '@src/components/InfoPopover';
 import RadioCriterion from './RadioCriterion';
 import CriterionFeedback from './CriterionFeedback';
 import ReviewCriterion from './ReviewCriterion';

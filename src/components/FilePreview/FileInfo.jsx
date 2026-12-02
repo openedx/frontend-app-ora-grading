@@ -1,4 +1,3 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import {
@@ -7,8 +6,8 @@ import {
   Popover,
 } from '@openedx/paragon';
 import { InfoOutline } from '@openedx/paragon/icons';
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
-import { nullMethod } from 'hooks';
+import { FormattedMessage } from '@openedx/frontend-base';
+import { nullMethod } from '@src/hooks';
 import messages from './messages';
 
 /**
@@ -20,7 +19,7 @@ export const FileInfo = ({ onClick, children }) => (
     placement="right-end"
     flip
     overlay={(
-      <Popover id="file-popover" className="overlay-help-popover">
+      <Popover id="file-popover" className="ora-grading-help-popover">
         <Popover.Content>{children}</Popover.Content>
       </Popover>
     )}

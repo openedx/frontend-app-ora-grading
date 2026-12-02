@@ -1,4 +1,4 @@
-import { feedbackRequirement } from 'data/services/lms/constants';
+import { feedbackRequirement } from '@src/data/services/lms/constants';
 
 /**
  * Validation derivations over the selected submission's draft (gradingData entry) and the

@@ -1,6 +1,5 @@
-/* eslint-disable quotes */
-import { defineMessages } from '@edx/frontend-platform/i18n';
-import { StrictDict } from 'utils';
+import { defineMessages } from '@openedx/frontend-base';
+import { StrictDict } from '@src/utils';
 
 const messages = defineMessages({
   loadErrorHeading: {
@@ -71,6 +70,7 @@ const messages = defineMessages({
   downloadFailedHeading: {
     id: 'ora-grading.ReviewModal.errorDownloadFailed',
     defaultMessage: `Couldn't download files`,
+    description: 'Submission files download failure alert header',
   },
   downloadFailedContent: {
     id: 'ora-grading.ReviewModal.errorDownloadFailedContent',

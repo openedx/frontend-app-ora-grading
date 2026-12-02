@@ -1,4 +1,3 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import {
@@ -8,9 +7,9 @@ import {
   IconButton,
 } from '@openedx/paragon';
 import { InfoOutline } from '@openedx/paragon/icons';
-import { useIntl } from '@edx/frontend-platform/i18n';
+import { useIntl } from '@openedx/frontend-base';
 
-import { nullMethod } from 'hooks';
+import { nullMethod } from '@src/hooks';
 
 import messages from './messages';
 
@@ -30,7 +29,7 @@ export const InfoPopover = (
       placement="left-end"
       flip
       overlay={(
-        <Popover id="info-popover" className="overlay-help-popover">
+        <Popover id="info-popover" className="ora-grading-help-popover">
           <Popover.Content>{children}</Popover.Content>
         </Popover>
       )}

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { get } from 'axios';
 
-import { StrictDict } from 'utils';
+import { StrictDict } from '@src/utils';
 import * as module from './textHooks';
 
 export const state = StrictDict({
-  content: (val) => useState(val),
+  content: (val) => useState(val), // eslint-disable-line react-hooks/rules-of-hooks
 });
 
 export const fetchFile = async ({
@@ -22,7 +22,7 @@ export const fetchFile = async ({
 
 export const rendererHooks = ({ url, onError, onSuccess }) => {
   const [content, setContent] = module.state.content('');
-  useEffect(() => {
+  useEffect(() => { // eslint-disable-line react-hooks/rules-of-hooks
     module.fetchFile({
       setContent,
       url,

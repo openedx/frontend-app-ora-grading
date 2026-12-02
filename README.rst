@@ -1,24 +1,40 @@
 frontend-app-ora-grading
-#############################
+########################
 
-|license-badge| |status-badge| |ci-badge| |codecov-badge|
-
+|Codecov| |npm_version| |npm_downloads| |license| |semantic-release|
 
 Purpose
 *******
 
-The ORA Staff Grading App is a micro-frontend (MFE) staff grading experience
-for Open Response Assessments (ORAs). This experience was designed to
-streamline the grading process and enable richer previews of submission content
-and, eventually, replace on-platform grading workflows for ORA.
+The ORA Staff Grading app is a frontend app for staff grading of Open Response
+Assessments (ORAs). It was designed to streamline the grading process, enable
+richer previews of submission content and, eventually, replace on-platform
+grading workflows for ORA.
 
-When enabled, ORAs with a staff grading step will link to this new MFE when
-clicking "Grade Available Responses" from the ORA or link in the instructor
-dashboard.
+When enabled, ORAs with a staff grading step link to this app from the ORA
+itself and from the instructor dashboard.
 
-The ORA Staff Grader depends on the `lms/djangoapps/ora_staff_grader
-<https://github.com/openedx/edx-platform/tree/master/lms/djangoapps/ora_staff_grader>`_
-app in ``edx-platform``.
+The app depends on the `lms/djangoapps/ora_staff_grader
+<https://github.com/openedx/openedx-platform/tree/master/lms/djangoapps/ora_staff_grader>`_
+app in ``openedx-platform``.
+
+This is a `frontend-base <https://github.com/openedx/frontend-base>`_ app: a
+library, ``@openedx/frontend-app-ora-grading``, that a frontend-base site loads
+as one of its routes, rather than a standalone application with its own build.
+
+Branches and releases
+*********************
+
+This repository follows `OEP-10 ADR 0002
+<https://docs.openedx.org/projects/openedx-proposals/en/latest/processes/oep-0010/decisions/0002-frontend-stable-branches.html>`_:
+
+- ``master`` is the unstable development branch; every conventional commit
+  publishes a prerelease of ``@openedx/frontend-app-ora-grading`` to npm.
+- ``stable`` carries the current stable major, published on the ``latest``
+  dist-tag. Older stable lines live on ``n.x`` / ``n.m.x`` branches as needed.
+- The repository no longer participates in Open edX releases by branch: the
+  legacy micro-frontend and any further ``release/RELEASENAME`` branches for it
+  live on the ``legacy-mfe`` branch.
 
 Getting Started
 ***************
@@ -26,133 +42,183 @@ Getting Started
 Prerequisites
 =============
 
-`Tutor`_ is currently recommended as a development environment for your
-new MFE. Please refer
-to the `relevant tutor-mfe documentation`_ to get started using it.
+A running Open edX instance is needed to serve the app's backend APIs. `Tutor`_
+in development mode is the usual choice, and ``site.config.dev.tsx`` already
+points at its default hostnames.
 
 .. _Tutor: https://github.com/overhangio/tutor
 
-.. _relevant tutor-mfe documentation: https://github.com/overhangio/tutor-mfe?tab=readme-ov-file#mfe-development
-
-
-Plugins
-=======
-This MFE can be customized using `Frontend Plugin Framework <https://github.com/openedx/frontend-plugin-framework>`_.
-
-The parts of this MFE that can be customized in that manner are documented `here </src/plugin-slots>`_.
-
-Developing
+Quickstart
 ==========
 
-Cloning and Startup
---------------
+Cloning and Setup
+-----------------
 
-First, clone the repo, install code prerequisites, and start the app.
+1. Clone the repo:
 
-.. code-block::
+   .. code-block:: bash
 
+     git clone https://github.com/openedx/frontend-app-ora-grading.git
 
-  1. Clone your new repo:
+2. Use the version of Node specified in ``.nvmrc``.
 
-  ``git clone git@github.com:openedx/frontend-app-ora-grading.git``
+3. Stop Tutor, if it's running:
 
-  2. Use the version of Node specified in the ``.nvmrc`` file.
+   .. code-block:: bash
 
-    The current version of the micro-frontend build scripts supports the version of Node found in ``.nvmrc``.
-    Using other major versions of node *may* work, but this is unsupported.  For
-    convenience, this repository includes an .nvmrc file to help in setting the
-    correct node version via `nvm <https://github.com/nvm-sh/nvm>`_.
+     tutor dev stop
 
-  3. Install npm dependencies:
+4. Tell Tutor that this repo runs in development mode, so it is excluded from
+   the container that otherwise serves every frontend app:
 
-    ``cd frontend-app-ora-grading && npm install``
+   .. code-block:: bash
 
-  4. Update the application port to use for local development:
+     tutor mounts add /path/to/frontend-app-ora-grading
 
-    Default port is 1993. If this does not work for you, update the line
-    `PORT=1993` to your port in all .env.* files
+5. Start Tutor in development mode. This starts the LMS, Studio and the other
+   frontend apps, but not this one, which runs on the host instead:
 
-  5. Start the dev server:
+   .. code-block:: bash
 
-    ``npm start``
+     tutor dev start lms cms mfe
 
-The app will, by default, run on `http://localhost:1993` unless otherwise
-specified in ``.env.development:PORT`` and ``.env.development:BASE_URL``.
+Startup
+-------
 
-Next, enable the ORA Grading micro-frontend in `edx-platform`
+1. Install npm dependencies:
 
-#. Add the path to the ORA Grading app in `edx-platform`:
+   .. code-block:: bash
 
-   #. Go to your environment settings (e.g. `edx-platform/lms/envs/private.py`)
+     cd frontend-app-ora-grading && npm install
 
-   #. Add the environment variable, ``ORA_GRADING_MICROFRONTEND_URL`` pointing
-      to the ORA Grading app location (e.g. ``http://localhost:1993``).
+2. Start the dev server:
 
-#. Start / restart the ``edx-platform`` ``lms``.
+   .. code-block:: bash
 
-#. Enable the ORA Grading feature in Django Admin.
+     npm run dev
 
-   #. Go to Django Admin (`{lms-root}/admin`)
-
-   #. Navigate to ``django-waffle`` > ``Flags`` and click ``add/enable a new
-      flag``.
-
-   #. Add a new flag called ``openresponseassessment.enhanced_staff_grader``
-      and enable it.
-
-From there, visit an Open Response Assessment with a Staff Graded Step and
-click the "View and grade responses" button to begin grading in the ORA Staff
-Grader experience.
-
-
-Making Changes
---------------
-
-Get / install the latest code:
+The dev server runs on port 1993 under ``/ora-grading`` (see the ``dev`` script
+in ``package.json``). The app's only route is ``ora-grading/:locationId``, where
+``locationId`` is the ORA's usage key, so a page looks like this:
 
 .. code-block::
 
-  # Grab the latest code
-  git checkout master
-  git pull
+  http://apps.local.openedx.io:1993/ora-grading/block-v1:edX+DemoX+Demo_Course+type@openassessment+block@<id>
 
-  # Install/update the dev requirements
+The dev server's configuration lives in ``site.config.dev.tsx`` at the repo
+root.
+
+Linking from the LMS
+--------------------
+
+Two LMS settings decide whether and where the LMS sends staff to this app:
+
+- ``ORA_GRADING_MICROFRONTEND_URL`` must point at the app, that is, at
+  ``<site>/ora-grading``. The LMS and edx-ora2 build links as
+  ``${ORA_GRADING_MICROFRONTEND_URL}/<usage key>``.
+- The ``openresponseassessment.enhanced_staff_grader`` waffle flag decides
+  which grading links the LMS shows.
+
+With Tutor, the tutor-mfe plugin sets the URL and creates the flag for you.
+Without it:
+
+1. Set ``ORA_GRADING_MICROFRONTEND_URL`` in the LMS settings (for the dev
+   server above, ``http://apps.local.openedx.io:1993/ora-grading``) and restart
+   the LMS.
+2. In Django Admin (``<lms>/admin``), go to ``Django-Waffle > Flags`` and add
+   and enable ``openresponseassessment.enhanced_staff_grader``.
+
+From there, go to an ORA with a staff grading step and click "View and grade
+responses" to start grading.
+
+Developing against a local frontend-base
+========================================
+
+This app supports `npm workspaces <https://docs.npmjs.com/cli/using-npm/workspaces>`_,
+so you can develop it against a local ``frontend-base`` checkout and see changes
+reflected automatically:
+
+.. code-block:: bash
+
+  mkdir -p packages/frontend-base
+  sudo mount --bind /path/to/frontend-base packages/frontend-base
   npm install
+  npm run dev:packages
 
+Bind mounts are used instead of symlinks because Node resolves symlinks to their
+real paths, which breaks hoisted dependency resolution. When you are done,
+unmount with ``sudo umount packages/frontend-base``. See the ``dev:packages``
+script in ``package.json`` and the workspace targets in the ``Makefile``.
 
-Before committing:
+Running tests
+=============
 
-.. code-block::
+.. code-block:: bash
 
-  # Make a new branch for your changes
-  git checkout -b <your_github_username>/<short_description>
+  npm run test
 
-  # Using your favorite editor, edit the code to make your change.
+Using it in a site
+******************
 
-  # Run your new tests
-  npm test
+A site depends on ``@openedx/frontend-app-ora-grading`` and adds
+``oraGradingApp`` to the ``apps`` array of its ``site.config``, optionally
+overriding its configuration:
 
-  # Commit all your changes
-  git commit ...
-  git push
+.. code-block:: typescript
 
-  # Open a PR and ask for review.
+  import { oraGradingApp } from '@openedx/frontend-app-ora-grading';
 
-Deploying
+  const siteConfig: SiteConfig = {
+    // ...
+    apps: [
+      // ...
+      {
+        ...oraGradingApp,
+        config: {
+          SUPPORT_URL: 'https://support.example.com',
+        },
+      },
+    ],
+  };
+
+Route and role
+==============
+
+The app registers one route, ``ora-grading/:locationId``. Its path is fixed by
+the links the LMS and edx-ora2 build, so ``ORA_GRADING_MICROFRONTEND_URL``
+should be the site's URL plus ``/ora-grading``.
+
+The app ID is ``org.openedx.frontend.app.oraGrading`` and the route carries the
+role ``org.openedx.frontend.role.oraGrading``.
+
+Configuration
+=============
+
+The app is not configured by build-time environment variables. Its
+configuration merges, in order of increasing precedence, the app's own
+``defaultConfig``, the site's ``commonAppConfig``, and the ``config`` given to
+the app in the site config, as in the example above.
+
+.. list-table::
+   :widths: 30 50 20
+   :header-rows: 1
+
+   * - Name
+     - Description / Usage
+     - Default
+
+   * - ``SUPPORT_URL``
+     - The site's support page. When set, the shell header shows its help
+       button, linking here, while this app's route is active.
+     - ``null``
+
+Back link
 =========
 
-This component follows the standard deploy process for MFEs. For details, see
-the `MFE production deployment guide`_
-
-.. _MFE production deployment guide: https://openedx.github.io/frontend-platform/#production-deployment-strategy
-
-Internationalization
-====================
-
-Please see refer to the `frontend-platform i18n howto`_ for documentation on
-internationalization.
-
-.. _frontend-platform i18n howto: https://github.com/openedx/frontend-platform/blob/master/docs/how_tos/i18n.rst
+The "Back to all open responses" link goes to the open responses tab of the
+Instructor Dashboard frontend app when the site includes it (found through the
+route role ``org.openedx.frontend.role.instructorDashboard``), and to the
+legacy LMS instructor dashboard otherwise.
 
 Getting Help
 ************
@@ -161,9 +227,9 @@ If you're having trouble, we have discussion forums at
 https://discuss.openedx.org where you can connect with others in the community.
 
 Our real-time conversations are on Slack. You can request a `Slack
-invitation`_, then join our `community Slack workspace`_.  Because this is a
-frontend repository, the best place to discuss it would be in the `#wg-frontend
-channel`_.
+invitation`_, then join our `community Slack workspace`_. Because this is a
+frontend repository, the best place to discuss it would be in the
+`#wg-frontend channel`_.
 
 For anything non-trivial, the best path is to open an issue in this repository
 with as many details about the issue you are facing as you can provide.
@@ -188,12 +254,12 @@ Please see `LICENSE <LICENSE>`_ for details.
 Contributing
 ************
 
-Contributions are very welcome.  Please read `How To Contribute`_ for details.
+Contributions are very welcome. Please read `How To Contribute`_ for details.
 
 .. _How To Contribute: https://openedx.org/r/how-to-contribute
 
 This project is currently accepting all types of contributions, bug fixes,
-security fixes, maintenance work, or new features.  However, please make sure
+security fixes, maintenance work, or new features. However, please make sure
 to have a discussion about your new feature idea with the maintainers prior to
 beginning development to maximize the chances of your change being accepted.
 You can start a conversation by creating a new issue on this repo summarizing
@@ -213,23 +279,26 @@ The assigned maintainers for this component and other project details may be
 found in `Backstage`_. Backstage pulls this data from the ``catalog-info.yaml``
 file in this repo.
 
-.. _Backstage: https://open-edx-backstage.herokuapp.com/catalog/default/component/frontend-app-ora-grading
+.. _Backstage: https://backstage.openedx.org/catalog/default/component/frontend-app-ora-grading
 
 Reporting Security Issues
 *************************
 
-Please do not report security issues in public, and email security@openedx.org instead.
+Please do not report security issues in public, and email security@openedx.org
+instead.
 
-.. |license-badge| image:: https://img.shields.io/github/license/openedx/frontend-app-ora-grading.svg
-    :target: https://github.com/openedx/frontend-app-ora-grading/blob/master/LICENSE
-    :alt: License
-
-.. |status-badge| image:: https://img.shields.io/badge/Status-Maintained-brightgreen
-
-.. |ci-badge| image:: https://github.com/openedx/frontend-app-ora-grading/actions/workflows/ci.yml/badge.svg
-    :target: https://github.com/openedx/frontend-app-ora-grading/actions/workflows/ci.yml
-    :alt: Continuous Integration
-
-.. |codecov-badge| image:: https://codecov.io/github/openedx/frontend-app-ora-grading/coverage.svg?branch=master
-    :target: https://codecov.io/github/openedx/frontend-app-ora-grading?branch=master
-    :alt: Codecov
+.. |Codecov| image:: https://img.shields.io/codecov/c/gh/openedx/frontend-app-ora-grading
+   :target: https://app.codecov.io/gh/openedx/frontend-app-ora-grading
+   :alt: Codecov
+.. |npm_version| image:: https://img.shields.io/npm/v/@openedx/frontend-app-ora-grading.svg
+   :target: https://www.npmjs.com/package/@openedx/frontend-app-ora-grading
+   :alt: npm version
+.. |npm_downloads| image:: https://img.shields.io/npm/dt/@openedx/frontend-app-ora-grading.svg
+   :target: https://www.npmjs.com/package/@openedx/frontend-app-ora-grading
+   :alt: npm downloads
+.. |license| image:: https://img.shields.io/github/license/openedx/frontend-app-ora-grading.svg
+   :target: https://github.com/openedx/frontend-app-ora-grading/blob/master/LICENSE
+   :alt: License
+.. |semantic-release| image:: https://img.shields.io/badge/%20%20%F0%9F%93%A6%F0%9F%9A%80-semantic--release-e10079.svg
+   :target: https://github.com/semantic-release/semantic-release
+   :alt: semantic-release

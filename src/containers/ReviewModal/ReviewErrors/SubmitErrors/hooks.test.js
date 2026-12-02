@@ -1,17 +1,17 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import { formatMessage } from 'testUtils';
-import api from 'data/services/lms/api';
-import { useGrading, useRequests } from 'data/hooks';
-import { ErrorStatuses } from 'data/constants/requests';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { keyStore } from 'utils';
-import { createWrapper } from 'test/renderWithProviders';
+import { formatMessage } from '@src/testUtils';
+import api from '@src/data/services/lms/api';
+import { useGrading, useRequests } from '@src/data/hooks';
+import { ErrorStatuses } from '@src/data/constants/requests';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { keyStore } from '@src/utils';
+import { createWrapper } from '@src/test/renderWithProviders';
 
 import messages from './messages';
 import * as hooks from './hooks';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -30,7 +30,9 @@ let hook;
 describe('Review Modal Submit Error hooks', () => {
   beforeEach(jest.clearAllMocks);
   describe('badRequestError', () => {
-    beforeEach(() => { hook = hooks.badRequestError({ submitGrade }); });
+    beforeEach(() => {
+      hook = hooks.badRequestError({ submitGrade });
+    });
     it('returns messages from gradeNotSubmitted error messages', () => {
       expect(hook.headingMessage).toEqual(messages.gradeNotSubmittedHeading);
       expect(hook.contentMessage).toEqual(messages.gradeNotSubmittedContent);
@@ -44,7 +46,9 @@ describe('Review Modal Submit Error hooks', () => {
     });
   });
   describe('conflictError', () => {
-    beforeEach(() => { hook = hooks.conflictError({ submitGrade }); });
+    beforeEach(() => {
+      hook = hooks.conflictError({ submitGrade });
+    });
     it('returns messages from errorSubmittingGrade error messages', () => {
       expect(hook.headingMessage).toEqual(messages.errorSubmittingGradeHeading);
       expect(hook.contentMessage).toEqual(messages.errorSubmittingGradeContent);
@@ -108,7 +112,9 @@ describe('Review Modal Submit Error hooks', () => {
       api.updateGrade.mockRejectedValue(error);
       const rendered = setup();
       await waitFor(() => expect(rendered.result.current.grading.gradingData.u1).toBeDefined());
-      act(() => { rendered.result.current.grading.submitGrade(); });
+      act(() => {
+        rendered.result.current.grading.submitGrade();
+      });
       await waitFor(() => expect(rendered.result.current.requests.submitGrade.isError).toBe(true));
       return rendered;
     };
@@ -129,13 +135,17 @@ describe('Review Modal Submit Error hooks', () => {
       });
       test('cancel provides the dismiss message, and resets the submit request', async () => {
         expect(result.current.hook.reviewActions.cancel.message).toEqual(messages.dismiss);
-        act(() => { result.current.hook.reviewActions.cancel.onClick(); });
+        act(() => {
+          result.current.hook.reviewActions.cancel.onClick();
+        });
         await waitFor(() => expect(result.current.requests.submitGrade.isIdle).toBe(true));
         expect(result.current.hook).toEqual({ show: false });
       });
       test('confirm resubmits the grade', async () => {
         expect(result.current.hook.reviewActions.confirm.message).toEqual(messages.resubmitGrade);
-        act(() => { result.current.hook.reviewActions.confirm.onClick(); });
+        act(() => {
+          result.current.hook.reviewActions.confirm.onClick();
+        });
         await waitFor(() => expect(api.updateGrade).toHaveBeenCalledTimes(2));
       });
       test('loads headingMessage and formats contentMessage', () => {

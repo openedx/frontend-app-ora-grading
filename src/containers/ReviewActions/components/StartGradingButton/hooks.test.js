@@ -1,12 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import { formatMessage } from 'testUtils';
-import api from 'data/services/lms/api';
-import { gradeStatuses, gradingStatuses, lockStatuses } from 'data/services/lms/constants';
-import { createWrapper } from 'test/renderWithProviders';
+import { formatMessage } from '@src/testUtils';
+import api from '@src/data/services/lms/api';
+import { gradeStatuses, gradingStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { createWrapper, testLocationId } from '@src/test/renderWithProviders';
 import * as hooks from './hooks';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -24,7 +24,9 @@ const startGrading = jest.fn();
 const cancelGrading = jest.fn();
 const deferred = () => {
   let resolve;
-  const promise = new Promise((res) => { resolve = res; });
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
   return { promise, resolve };
 };
 
@@ -174,14 +176,18 @@ describe('Start Grading Button hooks', () => {
       const { result } = setup({
         gradeStatus: gradeStatuses.graded, lockStatus: lockStatuses.unlocked,
       });
-      act(() => { result.current.buttonArgs.onClick(); });
+      act(() => {
+        result.current.buttonArgs.onClick();
+      });
       expect(result.current.overrideGradeArgs.isOpen).toEqual(true);
     });
     it('opens the stop grading modal from the button, while in progress', () => {
       const { result } = setup({
         gradeStatus: gradeStatuses.ungraded, lockStatus: lockStatuses.inProgress,
       });
-      act(() => { result.current.buttonArgs.onClick(); });
+      act(() => {
+        result.current.buttonArgs.onClick();
+      });
       expect(result.current.stopGradingArgs.isOpen).toEqual(true);
     });
     it('the button is disabled while the lock request is pending', async () => {
@@ -191,10 +197,14 @@ describe('Start Grading Button hooks', () => {
         gradeStatus: gradeStatuses.ungraded, lockStatus: lockStatuses.unlocked,
       });
       expect(result.current.buttonArgs.disabled).toEqual(false);
-      act(() => { result.current.buttonArgs.onClick(); });
+      act(() => {
+        result.current.buttonArgs.onClick();
+      });
       await waitFor(() => expect(result.current.buttonArgs.disabled).toEqual(true));
-      expect(api.lockSubmission).toHaveBeenCalledWith('u1');
-      await act(async () => { lock.resolve({ lockStatus: lockStatuses.inProgress }); });
+      expect(api.lockSubmission).toHaveBeenCalledWith(testLocationId, 'u1');
+      await act(async () => {
+        lock.resolve({ lockStatus: lockStatuses.inProgress });
+      });
       await waitFor(() => expect(result.current.buttonArgs.disabled).toEqual(false));
     });
   });

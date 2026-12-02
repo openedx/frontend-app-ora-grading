@@ -1,12 +1,11 @@
-import React from 'react';
-
 import { ArrowBack, Launch } from '@openedx/paragon/icons';
 import { Hyperlink, Icon } from '@openedx/paragon';
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
+import { FormattedMessage, getLinkProps } from '@openedx/frontend-base';
 
-import { useCourseMetadata, useOraMetadata } from 'data/hooks';
-import { locationId } from 'data/constants/app';
-import urls from 'data/services/lms/urls';
+import { useCourseMetadata, useOraMetadata } from '@src/data/hooks';
+import { openResponsesUrl } from '@src/data/links';
+import { useLocationId } from '@src/data/LocationIdContext';
+import urls from '@src/data/services/lms/urls';
 import messages from './messages';
 
 /**
@@ -15,15 +14,16 @@ import messages from './messages';
 export const ListViewBreadcrumb = () => {
   const { courseId } = useCourseMetadata();
   const { name: oraName } = useOraMetadata();
+  const locationId = useLocationId();
   return (
     <>
-      <Hyperlink className="py-4" destination={urls.openResponse(courseId)}>
+      <Hyperlink className="py-4" {...getLinkProps(openResponsesUrl(courseId))}>
         <Icon src={ArrowBack} className="d-inline-block mr-3 breadcrumb-arrow" />
         <FormattedMessage {...messages.backToResponses} />
       </Hyperlink>
       <p className="py-4">
         <span className="h3">{oraName}</span>
-        <Hyperlink className="align-middle" destination={urls.ora(courseId, locationId())}>
+        <Hyperlink className="align-middle" destination={urls.ora(courseId, locationId)}>
           <Icon src={Launch} className="d-inline-block" />
         </Hyperlink>
       </p>

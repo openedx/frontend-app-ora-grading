@@ -1,6 +1,4 @@
-import React from 'react';
-
-import { useIntl } from '@edx/frontend-platform/i18n';
+import { useIntl } from '@openedx/frontend-base';
 
 import { rendererHooks } from './hooks';
 
@@ -17,7 +15,9 @@ export const SubmitErrors = () => {
     headingMessage,
     content,
   } = rendererHooks({ intl });
-  if (!show) { return null; }
+  if (!show) {
+    return null;
+  }
   return (
     <ReviewError
       actions={reviewActions}

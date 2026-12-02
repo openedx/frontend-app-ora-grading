@@ -1,14 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import api from 'data/services/lms/api';
-import { useGrading } from 'data/hooks';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { useGrading } from '@src/data/hooks';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 
 import RubricDefault, { Rubric } from '.';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -53,14 +53,13 @@ const rubricConfig = {
     },
   ],
 };
-const makeInitializeData = (isEnabled = true) => ({
-  isEnabled,
+const initializeData = {
   courseMetadata: { courseId: 'course-id' },
   oraMetadata: {
     name: 'ora', type: 'individual', prompts: [], rubricConfig,
   },
   submissions: { [submissionUUID]: { submissionUUID, username: 'user' } },
-});
+};
 const emptyDraft = {
   overallFeedback: '',
   criteria: [
@@ -102,13 +101,18 @@ const CancelGrading = () => {
   return <button type="button" onClick={cancelGrading}>cancel grading</button>;
 };
 
+const teamInitializeData = {
+  ...initializeData,
+  oraMetadata: { ...initializeData.oraMetadata, type: 'team' },
+};
+
 const renderRubric = ({
-  isEnabled = true,
   submission = inProgress,
   draft = emptyDraft,
   ui = <Rubric />,
+  isTeam = false,
 } = {}) => renderWithProviders(ui, {
-  initializeData: makeInitializeData(isEnabled),
+  initializeData: isTeam ? teamInitializeData : initializeData,
   submissions: { [submissionUUID]: submission },
   gradingState: {
     selection: [submissionUUID],
@@ -161,6 +165,7 @@ describe('Rubric Container', () => {
       await user.click(submitButton());
       await waitFor(() => expect(api.updateGrade).toHaveBeenCalledTimes(1));
       expect(api.updateGrade).toHaveBeenCalledWith(
+        testLocationId,
         submissionUUID,
         { ...validDraft, showValidation: false },
       );
@@ -205,6 +210,7 @@ describe('Rubric Container', () => {
         .toHaveAttribute('aria-disabled', 'true');
       expect(api.updateGrade).toHaveBeenCalledTimes(1);
       expect(api.updateGrade).toHaveBeenCalledWith(
+        testLocationId,
         submissionUUID,
         { ...validDraft, showValidation: false },
       );
@@ -239,18 +245,25 @@ describe('Rubric Container', () => {
       const button = await screen.findByRole('button', { name: /submitting grade/i });
       expect(button).toHaveAttribute('aria-disabled', 'true');
     });
+  });
 
-    it('opens the demo alert and sends nothing when the app is not enabled', async () => {
+  describe('for a team ORA', () => {
+    it('disables the submit button, and a click sends nothing', async () => {
       const user = userEvent.setup();
-      renderRubric({ isEnabled: false, draft: validDraft });
-      expect(screen.queryByText('Demo submit prevented')).not.toBeInTheDocument();
+      renderRubric({ draft: validDraft, isTeam: true });
+      expect(submitButton()).toBeDisabled();
       await user.click(submitButton());
-
-      expect(await screen.findByText('Demo submit prevented')).toBeInTheDocument();
       expect(api.updateGrade).not.toHaveBeenCalled();
+      expect(submitButton()).toBeInTheDocument();
+    });
 
-      await user.click(screen.getByRole('button', { name: 'Confirm' }));
-      await waitFor(() => expect(screen.queryByText('Demo submit prevented')).not.toBeInTheDocument());
+    it('keeps the rubric inputs working', async () => {
+      const user = userEvent.setup();
+      const { container } = renderRubric({ isTeam: true });
+      await user.click(screen.getByRole('radio', { name: 'Good' }));
+      await user.type(overallFeedbackInput(container), 'Nice work');
+      expect(screen.getByRole('radio', { name: 'Good' })).toBeChecked();
+      expect(overallFeedbackInput(container)).toHaveValue('Nice work');
     });
   });
 

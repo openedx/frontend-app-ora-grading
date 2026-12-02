@@ -1,11 +1,11 @@
 import { screen } from '@testing-library/react';
 
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders } from '@src/test/renderWithProviders';
 
 import ReviewCriterionDefault, { ReviewCriterion } from './ReviewCriterion';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -25,7 +25,6 @@ const options = [
   },
 ];
 const initializeData = {
-  isEnabled: true,
   courseMetadata: { courseId: 'course-id' },
   oraMetadata: {
     name: 'ora',

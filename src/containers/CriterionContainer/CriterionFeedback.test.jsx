@@ -1,17 +1,17 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { useGrading } from 'data/hooks';
+import { useGrading } from '@src/data/hooks';
 import {
   feedbackRequirement,
   gradeStatuses,
   lockStatuses,
-} from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+} from '@src/data/services/lms/constants';
+import { renderWithProviders } from '@src/test/renderWithProviders';
 
 import CriterionFeedbackDefault, { CriterionFeedback } from './CriterionFeedback';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -23,7 +23,6 @@ jest.mock('data/services/lms/api', () => ({
 
 const submissionUUID = 'submission-uuid';
 const makeInitializeData = (feedback) => ({
-  isEnabled: true,
   courseMetadata: { courseId: 'course-id' },
   oraMetadata: {
     name: 'ora',

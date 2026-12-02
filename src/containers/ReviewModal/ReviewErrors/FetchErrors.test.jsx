@@ -1,13 +1,13 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import api from 'data/services/lms/api';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 
 import { FetchErrors } from './FetchErrors';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -67,7 +67,7 @@ describe('FetchErrors component', () => {
       await user.click(screen.getByText('Reload submission'));
       await waitFor(() => expect(screen.queryByText(heading)).not.toBeInTheDocument());
       expect(api.fetchSubmission).toHaveBeenCalledTimes(2);
-      expect(api.fetchSubmission).toHaveBeenLastCalledWith('u1');
+      expect(api.fetchSubmission).toHaveBeenLastCalledWith(testLocationId, 'u1');
     });
   });
 });

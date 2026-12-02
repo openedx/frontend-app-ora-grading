@@ -1,9 +1,9 @@
 import { screen } from '@testing-library/react';
 
-import { renderWithProviders } from 'test/renderWithProviders';
+import { renderWithProviders } from '@src/test/renderWithProviders';
 import { ReviewErrors } from '.';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(() => new Promise(() => {})),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),

@@ -1,11 +1,8 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import { Card, Collapsible } from '@openedx/paragon';
-import FilePopoverContent from 'components/FilePopoverContent';
+import FilePopoverContent from '@src/components/FilePopoverContent';
 import FileInfo from './FileInfo';
-
-import './FileCard.scss';
 
 /**
  * <FileCard />

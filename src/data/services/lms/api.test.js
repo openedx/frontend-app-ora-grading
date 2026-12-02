@@ -1,5 +1,4 @@
-import { StrictDict, keyStore } from 'utils';
-import { locationId } from 'data/constants/app';
+import { StrictDict, keyStore } from '@src/utils';
 import { paramKeys } from './constants';
 import urls from './urls';
 import api from './api';
@@ -12,10 +11,7 @@ jest.mock('./utils', () => ({
   stringifyUrl: args => ({ stringifyUrl: args }),
 }));
 
-jest.mock('data/constants/app', () => ({
-  locationId: () => 'test-location-id',
-}));
-
+const locationId = 'test-location-id';
 const gradeData = 'test-grade-data';
 const submissionUUID = 'test-submission-uuid';
 const submissionUUIDs = ['some', 'submission', 'uuid'];
@@ -50,22 +46,22 @@ const testAPI = ({
 describe('lms service api methods', () => {
   describe('initializeApp', () => {
     testAPI({
-      promise: api.initializeApp(),
+      promise: api.initializeApp(locationId),
       method: methodKeys.get,
       expected: {
         urlKey: urlKeys.oraInitializeUrl,
-        urlParams: { [paramKeys.oraLocation]: locationId() },
+        urlParams: { [paramKeys.oraLocation]: locationId },
       },
     });
   });
   describe('fetchSubmission', () => {
     testAPI({
-      promise: api.fetchSubmission(submissionUUID),
+      promise: api.fetchSubmission(locationId, submissionUUID),
       method: methodKeys.get,
       expected: {
         urlKey: urlKeys.fetchSubmissionUrl,
         urlParams: {
-          [paramKeys.oraLocation]: locationId(),
+          [paramKeys.oraLocation]: locationId,
           [paramKeys.submissionUUID]: submissionUUID,
         },
       },
@@ -73,12 +69,12 @@ describe('lms service api methods', () => {
   });
   describe('fetchSubmissionFiles', () => {
     testAPI({
-      promise: api.fetchSubmissionFiles(submissionUUID),
+      promise: api.fetchSubmissionFiles(locationId, submissionUUID),
       method: methodKeys.get,
       expected: {
         urlKey: urlKeys.fetchSubmissionFilesUrl,
         urlParams: {
-          [paramKeys.oraLocation]: locationId(),
+          [paramKeys.oraLocation]: locationId,
           [paramKeys.submissionUUID]: submissionUUID,
         },
       },
@@ -86,12 +82,12 @@ describe('lms service api methods', () => {
   });
   describe('fetchSubmissionStatus', () => {
     testAPI({
-      promise: api.fetchSubmissionStatus(submissionUUID),
+      promise: api.fetchSubmissionStatus(locationId, submissionUUID),
       method: methodKeys.get,
       expected: {
         urlKey: urlKeys.fetchSubmissionStatusUrl,
         urlParams: {
-          [paramKeys.oraLocation]: locationId(),
+          [paramKeys.oraLocation]: locationId,
           [paramKeys.submissionUUID]: submissionUUID,
         },
       },
@@ -99,12 +95,12 @@ describe('lms service api methods', () => {
   });
   describe('lockSubmission', () => {
     testAPI({
-      promise: api.lockSubmission(submissionUUID),
+      promise: api.lockSubmission(locationId, submissionUUID),
       method: methodKeys.post,
       expected: {
         urlKey: urlKeys.fetchSubmissionLockUrl,
         urlParams: {
-          [paramKeys.oraLocation]: locationId(),
+          [paramKeys.oraLocation]: locationId,
           [paramKeys.submissionUUID]: submissionUUID,
         },
       },
@@ -112,12 +108,12 @@ describe('lms service api methods', () => {
   });
   describe('unlockSubmission', () => {
     testAPI({
-      promise: api.unlockSubmission(submissionUUID),
+      promise: api.unlockSubmission(locationId, submissionUUID),
       method: methodKeys.delete,
       expected: {
         urlKey: urlKeys.fetchSubmissionLockUrl,
         urlParams: {
-          [paramKeys.oraLocation]: locationId(),
+          [paramKeys.oraLocation]: locationId,
           [paramKeys.submissionUUID]: submissionUUID,
         },
       },
@@ -125,12 +121,12 @@ describe('lms service api methods', () => {
   });
   describe('batchUnlockSubmissions', () => {
     testAPI({
-      promise: api.batchUnlockSubmissions(submissionUUIDs),
+      promise: api.batchUnlockSubmissions(locationId, submissionUUIDs),
       method: methodKeys.post,
       expected: {
         urlKey: urlKeys.batchUnlockSubmissionsUrl,
         urlParams: {
-          [paramKeys.oraLocation]: locationId(),
+          [paramKeys.oraLocation]: locationId,
         },
         data: { submissionUUIDs },
       },
@@ -138,12 +134,12 @@ describe('lms service api methods', () => {
   });
   describe('updateGrade', () => {
     testAPI({
-      promise: api.updateGrade(submissionUUID, gradeData),
+      promise: api.updateGrade(locationId, submissionUUID, gradeData),
       method: methodKeys.post,
       expected: {
         urlKey: urlKeys.updateSubmissionGradeUrl,
         urlParams: {
-          [paramKeys.oraLocation]: locationId(),
+          [paramKeys.oraLocation]: locationId,
           [paramKeys.submissionUUID]: submissionUUID,
         },
         data: gradeData,

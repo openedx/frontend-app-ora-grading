@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import FileCard from './FileCard';
 
-jest.mock('components/FilePopoverContent', () => 'FilePopoverContent');
+jest.mock('@src/components/FilePopoverContent', () => 'FilePopoverContent');
 jest.mock('./FileInfo', () => 'FileInfo');
 
 describe('File Preview Card component', () => {

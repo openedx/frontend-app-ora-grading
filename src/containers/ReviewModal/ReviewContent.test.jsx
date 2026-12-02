@@ -1,12 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 
-import api from 'data/services/lms/api';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders } from '@src/test/renderWithProviders';
 
 import { ReviewContent } from './ReviewContent';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -17,33 +17,32 @@ jest.mock('data/services/lms/api', () => ({
 }));
 
 // Children are mocked: they read their own state and are tested on their own.
-jest.mock('containers/ReviewModal/ReviewErrors/FetchErrors', () => {
+jest.mock('@src/containers/ReviewModal/ReviewErrors/FetchErrors', () => {
   const FetchErrors = () => <div>FetchErrors</div>;
   return FetchErrors;
 });
-jest.mock('containers/ReviewModal/ReviewErrors/SubmitErrors', () => {
+jest.mock('@src/containers/ReviewModal/ReviewErrors/SubmitErrors', () => {
   const SubmitErrors = () => <div>SubmitErrors</div>;
   return SubmitErrors;
 });
-jest.mock('containers/ReviewModal/ReviewErrors/LockErrors', () => {
+jest.mock('@src/containers/ReviewModal/ReviewErrors/LockErrors', () => {
   const LockErrors = () => <div>LockErrors</div>;
   return LockErrors;
 });
-jest.mock('containers/ReviewModal/ReviewErrors/DownloadErrors', () => {
+jest.mock('@src/containers/ReviewModal/ReviewErrors/DownloadErrors', () => {
   const DownloadErrors = () => <div>DownloadErrors</div>;
   return DownloadErrors;
 });
-jest.mock('containers/ResponseDisplay', () => {
+jest.mock('@src/containers/ResponseDisplay', () => {
   const ResponseDisplay = () => <div>ResponseDisplay</div>;
   return ResponseDisplay;
 });
-jest.mock('containers/Rubric', () => {
+jest.mock('@src/containers/Rubric', () => {
   const Rubric = () => <div>Rubric</div>;
   return Rubric;
 });
 
 const initializeData = {
-  isEnabled: true,
   courseMetadata: { courseId: 'course-id' },
   oraMetadata: {
     name: 'ora', type: 'individual', prompts: [], rubricConfig: { feedback: 'optional', criteria: [] },

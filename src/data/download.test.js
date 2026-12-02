@@ -1,7 +1,8 @@
+/* eslint-disable no-import-assign -- download.js calls its own exports through a self-import, so these tests stub them by assignment */
 import * as zip from '@zip.js/zip.js';
 import FileSaver from 'file-saver';
 
-import api from 'data/services/lms/api';
+import api from '@src/data/services/lms/api';
 import * as download from './download';
 
 const mockBlobWriter = jest.fn();
@@ -19,9 +20,15 @@ jest.mock('@zip.js/zip.js', () => {
       close: mockZipClose.mockImplementation(() => Promise.resolve(files)),
       files,
     })),
-    BlobWriter: function _() { return mockBlobWriter; },
-    TextReader: function _() { return mockTextReader; },
-    BlobReader: function _() { return mockBlobReader; },
+    BlobWriter: function _() {
+      return mockBlobWriter;
+    },
+    TextReader: function _() {
+      return mockTextReader;
+    },
+    BlobReader: function _() {
+      return mockBlobReader;
+    },
   };
 });
 
@@ -38,6 +45,7 @@ describe('download helpers', () => {
   });
   const files = [mockFile('test-file1.jpg'), mockFile('test-file2.pdf')];
   const blobs = ['blob1', 'blob2'];
+  const locationId = 'test-location-id';
   const submissionUUID = 'submission-uuid';
   const username = 'student-name';
 
@@ -55,7 +63,7 @@ describe('download helpers', () => {
   describe('zipFiles', () => {
     test('zips files and manifest', () => {
       const mockZipWriter = new zip.ZipWriter();
-      return download.zipFiles(files, blobs, username).then(() => {
+      return download.zipFiles(files, blobs, username, locationId).then(() => {
         expect(mockZipWriter.files).toEqual([
           ['manifest.txt', mockTextReader],
           [`0-${files[0].name}`, mockBlobReader],
@@ -65,7 +73,7 @@ describe('download helpers', () => {
         expect(mockZipClose).toHaveBeenCalledTimes(1);
         expect(FileSaver.saveAs).toHaveBeenCalledWith(
           mockZipWriter.files,
-          `${username}-fake-location-id.zip`,
+          `${username}-${locationId}.zip`,
         );
       });
     });
@@ -99,7 +107,9 @@ describe('download helpers', () => {
       downloadFile = download.downloadFile;
       download.downloadFile = jest.fn((file) => Promise.resolve(file.name));
     });
-    afterEach(() => { download.downloadFile = downloadFile; });
+    afterEach(() => {
+      download.downloadFile = downloadFile;
+    });
 
     it('returns a mapping of all files to download action', async () => {
       const downloadBlobs = await download.downloadBlobs(files);
@@ -109,7 +119,9 @@ describe('download helpers', () => {
     });
 
     it('rejects with a DownloadException listing the failed files', async () => {
-      download.downloadFile = jest.fn(() => { throw new Error(); });
+      download.downloadFile = jest.fn(() => {
+        throw new Error();
+      });
       await expect(download.downloadBlobs(files))
         .rejects.toEqual(download.DownloadException(files.map(file => file.name)));
       expect(download.downloadFile).toHaveBeenCalledTimes(files.length);
@@ -121,15 +133,17 @@ describe('download helpers', () => {
     beforeEach(() => {
       fetchSubmissionFiles = api.fetchSubmissionFiles;
     });
-    afterEach(() => { api.fetchSubmissionFiles = fetchSubmissionFiles; });
+    afterEach(() => {
+      api.fetchSubmissionFiles = fetchSubmissionFiles;
+    });
     it('returns the files from api.fetchSubmissionFiles on success', async () => {
       api.fetchSubmissionFiles = jest.fn(() => Promise.resolve({ files }));
-      await expect(download.getSubmissionFiles(submissionUUID)).resolves.toEqual(files);
-      expect(api.fetchSubmissionFiles).toHaveBeenCalledWith(submissionUUID);
+      await expect(download.getSubmissionFiles(locationId, submissionUUID)).resolves.toEqual(files);
+      expect(api.fetchSubmissionFiles).toHaveBeenCalledWith(locationId, submissionUUID);
     });
     it('throws FetchSubmissionFilesException on fetch failure', async () => {
       api.fetchSubmissionFiles = () => Promise.reject();
-      await expect(download.getSubmissionFiles(submissionUUID))
+      await expect(download.getSubmissionFiles(locationId, submissionUUID))
         .rejects.toEqual(download.FetchSubmissionFilesException());
     });
   });
@@ -150,15 +164,16 @@ describe('download helpers', () => {
       Object.assign(download, originals);
     });
     it('fetches the file list, downloads the blobs, and zips them', async () => {
-      await download.downloadFiles({ submissionUUID, username });
-      expect(download.getSubmissionFiles).toHaveBeenCalledWith(submissionUUID);
+      await download.downloadFiles({ locationId, submissionUUID, username });
+      expect(download.getSubmissionFiles).toHaveBeenCalledWith(locationId, submissionUUID);
       expect(download.downloadBlobs).toHaveBeenCalledWith(files);
-      expect(download.zipFiles).toHaveBeenCalledWith(files, blobs, username);
+      expect(download.zipFiles).toHaveBeenCalledWith(files, blobs, username, locationId);
     });
     it('rejects with the error of any step', async () => {
       const blobsError = download.DownloadException(['arbitrary']);
       download.downloadBlobs = () => Promise.reject(blobsError);
-      await expect(download.downloadFiles({ submissionUUID, username })).rejects.toEqual(blobsError);
+      await expect(download.downloadFiles({ locationId, submissionUUID, username }))
+        .rejects.toEqual(blobsError);
       expect(download.zipFiles).not.toHaveBeenCalled();
     });
   });

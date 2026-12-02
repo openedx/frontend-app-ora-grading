@@ -1,4 +1,4 @@
-import { feedbackRequirement, oraTypes } from 'data/services/lms/constants';
+import { feedbackRequirement, oraTypes } from '@src/data/services/lms/constants';
 
 /**
  * Values used until the initialize query has answered.
@@ -10,7 +10,6 @@ export const defaults = {
     org: '',
     courseId: '',
   },
-  isEnabled: false,
   oraMetadata: {
     prompts: [],
     name: '',
@@ -40,6 +39,8 @@ export const ora = {
   fileUploadResponseConfig: (oraMetadata) => oraMetadata.fileUploadResponseConfig,
   /** @return {bool} - is the ORA an individual ORA? */
   isIndividual: (oraMetadata) => oraMetadata.type === oraTypes.individual,
+  /** @return {bool} - is the ORA a team ORA? (false until the initialize query answers) */
+  isTeam: (oraMetadata) => oraMetadata.type === oraTypes.team,
 };
 
 /**

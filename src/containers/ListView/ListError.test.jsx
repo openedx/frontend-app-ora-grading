@@ -1,12 +1,18 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { resolveRouteByRole } from '@openedx/frontend-base';
 
-import api from 'data/services/lms/api';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { renderWithProviders } from '@src/test/renderWithProviders';
 import { ListError } from './ListError';
 import messages from './messages';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@openedx/frontend-base', () => ({
+  ...jest.requireActual('@openedx/frontend-base'),
+  resolveRouteByRole: jest.fn(),
+}));
+
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -16,12 +22,11 @@ jest.mock('data/services/lms/api', () => ({
   fetchSubmissionFiles: jest.fn(),
 }));
 
-jest.mock('data/services/lms/urls', () => ({
+jest.mock('@src/data/services/lms/urls', () => ({
   openResponse: (courseId) => `api/openResponse/${courseId}`,
 }));
 
 const initializeData = {
-  isEnabled: true,
   courseMetadata: { courseId: 'test-course-id' },
   oraMetadata: { name: 'ora', prompts: [] },
   submissions: {},
@@ -32,6 +37,7 @@ const renderListError = () => renderWithProviders(<ListError />, { initializeDat
 describe('ListError component', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resolveRouteByRole.mockReturnValue(null);
   });
 
   it('renders error alert with proper styling', () => {
@@ -52,6 +58,13 @@ describe('ListError component', () => {
     renderListError();
     const link = screen.getByRole('link', { name: new RegExp(messages.backToResponsesLowercase.defaultMessage) });
     expect(link).toHaveAttribute('href', 'api/openResponse/test-course-id');
+  });
+
+  it('links to the Instructor Dashboard open responses tab when the site has its route', () => {
+    resolveRouteByRole.mockReturnValue({ url: '/instructor-dashboard/test-course-id', isInternal: true });
+    renderListError();
+    const link = screen.getByRole('link', { name: new RegExp(messages.backToResponsesLowercase.defaultMessage) });
+    expect(link).toHaveAttribute('href', '/instructor-dashboard/test-course-id/open_responses');
   });
 
   it('displays try again button', () => {

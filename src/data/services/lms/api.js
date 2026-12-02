@@ -1,5 +1,4 @@
-import { StrictDict } from 'utils';
-import { locationId } from 'data/constants/app';
+import { StrictDict } from '@src/utils';
 import { paramKeys } from './constants';
 import urls from './urls';
 import {
@@ -8,6 +7,9 @@ import {
   post,
   stringifyUrl,
 } from './utils';
+
+// Every function takes the ORA location (the XBlock usage key) as its first argument, sent as
+// the oraLocation param.
 
 /*********************************************************************************
  * GET Actions
@@ -30,10 +32,13 @@ import {
  *     ...
  *   },
  * }
+ * The LMS also sends isEnabled, a leftover of the removed demo mode (see edx-ora2#2487): it is
+ * false when the waffle flag is off or the ORA is a team ORA. The app ignores it, and blocks
+ * grading of team ORAs from oraMetadata.type instead.
  */
-const initializeApp = () => get(
+const initializeApp = (locationId) => get(
   stringifyUrl(urls.oraInitializeUrl(), {
-    [paramKeys.oraLocation]: locationId(),
+    [paramKeys.oraLocation]: locationId,
   }),
 ).then(response => response.data);
 
@@ -47,9 +52,9 @@ const initializeApp = () => get(
  *   },
  * }
  */
-const fetchSubmission = (submissionUUID) => get(
+const fetchSubmission = (locationId, submissionUUID) => get(
   stringifyUrl(urls.fetchSubmissionUrl(), {
-    [paramKeys.oraLocation]: locationId(),
+    [paramKeys.oraLocation]: locationId,
     [paramKeys.submissionUUID]: submissionUUID,
   }),
 ).then(response => response.data);
@@ -60,9 +65,9 @@ const fetchSubmission = (submissionUUID) => get(
  *     response: { files: [{}], text: <html> },
  * }
  */
-const fetchSubmissionFiles = (submissionUUID) => get(
+const fetchSubmissionFiles = (locationId, submissionUUID) => get(
   stringifyUrl(urls.fetchSubmissionFilesUrl(), {
-    [paramKeys.oraLocation]: locationId(),
+    [paramKeys.oraLocation]: locationId,
     [paramKeys.submissionUUID]: submissionUUID,
   }),
 ).then(response => response.data);
@@ -77,9 +82,9 @@ const fetchSubmissionFiles = (submissionUUID) => get(
  *     lockStatus,
  *   }
  */
-const fetchSubmissionStatus = (submissionUUID) => get(
+const fetchSubmissionStatus = (locationId, submissionUUID) => get(
   stringifyUrl(urls.fetchSubmissionStatusUrl(), {
-    [paramKeys.oraLocation]: locationId(),
+    [paramKeys.oraLocation]: locationId,
     [paramKeys.submissionUUID]: submissionUUID,
   }),
 ).then(response => response.data);
@@ -88,32 +93,32 @@ const fetchSubmissionStatus = (submissionUUID) => get(
  * post('api/lock', { oraLocation, submissionUUID });
  * @param {string} submissionUUID
  */
-const lockSubmission = (submissionUUID) => post(
+const lockSubmission = (locationId, submissionUUID) => post(
   stringifyUrl(urls.fetchSubmissionLockUrl(), {
-    [paramKeys.oraLocation]: locationId(),
+    [paramKeys.oraLocation]: locationId,
     [paramKeys.submissionUUID]: submissionUUID,
   }),
 ).then(response => response.data);
 
 /**
- * unlockSubmission(submissionUUID)
+ * unlockSubmission(locationId, submissionUUID)
  * @param {string} submissionUUID
  */
-const unlockSubmission = (submissionUUID) => client().delete(
+const unlockSubmission = (locationId, submissionUUID) => client().delete(
   stringifyUrl(urls.fetchSubmissionLockUrl(), {
-    [paramKeys.oraLocation]: locationId(),
+    [paramKeys.oraLocation]: locationId,
     [paramKeys.submissionUUID]: submissionUUID,
   }),
 ).then(response => response.data);
 
 /**
- * batchUnlockSubmissions(submissionUUIDs)
+ * batchUnlockSubmissions(locationId, submissionUUIDs)
  * @param {string[]} submissionUUIDs - list of submission uuids
  */
-const batchUnlockSubmissions = (submissionUUIDs) => post(
+const batchUnlockSubmissions = (locationId, submissionUUIDs) => post(
   stringifyUrl(
     urls.batchUnlockSubmissionsUrl(),
-    { [paramKeys.oraLocation]: locationId() },
+    { [paramKeys.oraLocation]: locationId },
   ),
   { submissionUUIDs },
 ).then(response => response.data);
@@ -122,9 +127,9 @@ const batchUnlockSubmissions = (submissionUUIDs) => post(
  * post('api/updateGrade', { submissionUUID, gradeData })
  * @param {object} gradeData - full grading submission data
  */
-const updateGrade = (submissionUUID, gradeData) => post(
+const updateGrade = (locationId, submissionUUID, gradeData) => post(
   stringifyUrl(urls.updateSubmissionGradeUrl(), {
-    [paramKeys.oraLocation]: locationId(),
+    [paramKeys.oraLocation]: locationId,
     [paramKeys.submissionUUID]: submissionUUID,
   }),
   gradeData,

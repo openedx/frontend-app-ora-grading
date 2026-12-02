@@ -1,11 +1,11 @@
 import { screen } from '@testing-library/react';
 
-import api from 'data/services/lms/api';
-import { fileUploadResponseOptions, gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { fileUploadResponseOptions, gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders } from '@src/test/renderWithProviders';
 import { ResponseDisplay } from '.';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -16,7 +16,9 @@ jest.mock('data/services/lms/api', () => ({
 }));
 
 jest.mock('better-react-mathjax', () => ({
+  // eslint-disable-next-line react/prop-types
   MathJax: ({ children }) => <div data-testid="mathjax">{children}</div>,
+  // eslint-disable-next-line react/prop-types
   MathJaxContext: ({ children }) => <div>{children}</div>,
 }));
 
@@ -62,7 +64,6 @@ const renderDisplay = ({
   withSubmission = true,
 } = {}) => renderWithProviders(<ResponseDisplay />, {
   initializeData: {
-    isEnabled: true,
     courseMetadata: { courseId: 'test-course-id' },
     oraMetadata: {
       name: 'ora',

@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { downloadAllLimit, downloadSingleLimit } from 'data/constants/files';
+import { downloadAllLimit, downloadSingleLimit } from '@src/data/constants/files';
 import { renderWithIntl } from '../../testUtils';
 import { SubmissionFiles } from './SubmissionFiles';
 

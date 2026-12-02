@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useIsFetching, useIsMutating, useQuery } from '@tanstack/react-query';
 
-import api from 'data/services/lms/api';
+import api from '@src/data/services/lms/api';
 
 import { useGrading } from './GradingContext';
+import { useLocationId } from './LocationIdContext';
 import { mutationKeys, queryKeys } from './queryKeys';
 import { oraQueryOptions } from './queryOptions';
 import * as app from './derive/app';
@@ -18,14 +19,17 @@ export { useGrading } from './GradingContext';
  *************************************************/
 
 /**
- * The initialize query: { oraMetadata, courseMetadata, submissions, isEnabled }.
+ * The initialize query: { oraMetadata, courseMetadata, submissions }.
  * Fetched once; refetched only explicitly (refetch(), or after closing the review).
  */
-export const useInitializeQuery = () => useQuery({
-  ...oraQueryOptions,
-  queryKey: queryKeys.initialize(),
-  queryFn: () => api.initializeApp(),
-});
+export const useInitializeQuery = () => {
+  const locationId = useLocationId();
+  return useQuery({
+    ...oraQueryOptions,
+    queryKey: queryKeys.initialize(locationId),
+    queryFn: () => api.initializeApp(locationId),
+  });
+};
 
 /*************************************************
  * Initialize data
@@ -40,11 +44,6 @@ export const useCourseMetadata = () => {
   };
 };
 
-export const useIsEnabled = () => {
-  const { data } = useInitializeQuery();
-  return data?.isEnabled ?? app.defaults.isEnabled;
-};
-
 export const useOraMetadata = () => {
   const { data } = useInitializeQuery();
   const oraMetadata = data?.oraMetadata ?? app.defaults.oraMetadata;
@@ -56,6 +55,7 @@ export const useOraMetadata = () => {
     prompts,
     fileUploadResponseConfig: app.ora.fileUploadResponseConfig(oraMetadata),
     isIndividual: app.ora.isIndividual(oraMetadata),
+    isTeam: app.ora.isTeam(oraMetadata),
   };
 };
 
@@ -168,8 +168,9 @@ export const useValidation = () => {
  * True iff nothing (no query, no mutation) is in flight.
  */
 export const useAllowNavigation = () => {
-  const fetching = useIsFetching({ queryKey: queryKeys.base() });
-  const mutating = useIsMutating({ mutationKey: mutationKeys.base() });
+  const locationId = useLocationId();
+  const fetching = useIsFetching({ queryKey: queryKeys.base(locationId) });
+  const mutating = useIsMutating({ mutationKey: mutationKeys.base(locationId) });
   return fetching + mutating === 0;
 };
 

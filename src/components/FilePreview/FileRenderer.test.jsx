@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
-import { keyStore } from 'utils';
-import { ErrorStatuses } from 'data/constants/requests';
+import { keyStore } from '@src/utils';
+import { ErrorStatuses } from '@src/data/constants/requests';
 import { renderWithIntl } from '../../testUtils';
 import { FileRenderer } from './FileRenderer';
 import * as hooks from './hooks';

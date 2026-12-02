@@ -1,16 +1,12 @@
-import React from 'react';
-
 import { ActionRow, Button } from '@openedx/paragon';
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
+import { FormattedMessage } from '@openedx/frontend-base';
 
-import { useGrading, useRequests, useSelectedSubmission } from 'data/hooks';
+import { useGrading, useRequests, useSelectedSubmission } from '@src/data/hooks';
 
-import StatusBadge from 'components/StatusBadge';
+import StatusBadge from '@src/components/StatusBadge';
 import StartGradingButton from './components/StartGradingButton';
 import SubmissionNavigation from './components/SubmissionNavigation';
 import messages from './messages';
-
-import './ReviewActions.scss';
 
 export const ReviewActions = () => {
   const { showRubric, toggleShowRubric } = useGrading();

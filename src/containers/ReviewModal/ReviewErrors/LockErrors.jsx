@@ -1,9 +1,7 @@
-import React from 'react';
+import { FormattedMessage } from '@openedx/frontend-base';
 
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
-
-import { useRequests } from 'data/hooks';
-import { ErrorStatuses } from 'data/constants/requests';
+import { useRequests } from '@src/data/hooks';
+import { ErrorStatuses } from '@src/data/constants/requests';
 
 import messages from './messages';
 
@@ -27,7 +25,9 @@ export const errorProp = (errorStatus) => {
  */
 export const LockErrors = () => {
   const { isError: isFailed, errorStatus } = useRequests().setLock;
-  if (!isFailed) { return null; }
+  if (!isFailed) {
+    return null;
+  }
   const { heading, message } = errorProp(errorStatus);
   return (
     <ReviewError

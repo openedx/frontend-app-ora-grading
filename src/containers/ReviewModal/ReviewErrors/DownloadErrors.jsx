@@ -1,8 +1,6 @@
-import React from 'react';
+import { FormattedMessage } from '@openedx/frontend-base';
 
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
-
-import { useGrading, useRequests } from 'data/hooks';
+import { useGrading, useRequests } from '@src/data/hooks';
 
 import messages from './messages';
 
@@ -14,7 +12,9 @@ import ReviewError from './ReviewError';
 export const DownloadErrors = () => {
   const { downloadFiles } = useGrading();
   const { isError: isFailed, error, reset } = useRequests().downloadFiles;
-  if (!isFailed) { return null; }
+  if (!isFailed) {
+    return null;
+  }
   const files = error?.files || [];
   return (
     <ReviewError

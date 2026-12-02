@@ -1,12 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import api from 'data/services/lms/api';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { createWrapper } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { createWrapper, testLocationId } from '@src/test/renderWithProviders';
 
 import * as hooks from './hooks';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -17,7 +17,6 @@ jest.mock('data/services/lms/api', () => ({
 }));
 
 const initializeData = {
-  isEnabled: true,
   courseMetadata: { courseId: 'course-id' },
   oraMetadata: {
     name: 'ora-NAAAAMME',
@@ -53,15 +52,19 @@ describe('ReviewModal hooks', () => {
     describe('onClose', () => {
       it('opens the confirm modal (and does not unlock) if there is grading progress', () => {
         const { result } = setup({ ...openState, gradingData: { u1: {} } });
-        act(() => { result.current.onClose(); });
+        act(() => {
+          result.current.onClose();
+        });
         expect(result.current.closeConfirmModalProps.isOpen).toEqual(true);
         expect(api.batchUnlockSubmissions).not.toHaveBeenCalled();
       });
       it('closes the review (batch unlock) if there is no grading progress', async () => {
         const { result } = setup();
-        act(() => { result.current.onClose(); });
+        act(() => {
+          result.current.onClose();
+        });
         expect(result.current.closeConfirmModalProps.isOpen).toEqual(false);
-        await waitFor(() => expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(['u1', 'u2']));
+        await waitFor(() => expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(testLocationId, ['u1', 'u2']));
         await waitFor(() => expect(result.current.isOpen).toEqual(false));
       });
     });
@@ -93,17 +96,25 @@ describe('ReviewModal hooks', () => {
       });
       test('onCancel closes the confirm modal without unlocking', () => {
         const { result } = setup(gradingState);
-        act(() => { result.current.onClose(); });
-        act(() => { result.current.closeConfirmModalProps.onCancel(); });
+        act(() => {
+          result.current.onClose();
+        });
+        act(() => {
+          result.current.closeConfirmModalProps.onCancel();
+        });
         expect(result.current.closeConfirmModalProps.isOpen).toEqual(false);
         expect(api.batchUnlockSubmissions).not.toHaveBeenCalled();
       });
       test('onConfirm closes the confirm modal and closes the review', async () => {
         const { result } = setup(gradingState);
-        act(() => { result.current.onClose(); });
-        act(() => { result.current.closeConfirmModalProps.onConfirm(); });
+        act(() => {
+          result.current.onClose();
+        });
+        act(() => {
+          result.current.closeConfirmModalProps.onConfirm();
+        });
         expect(result.current.closeConfirmModalProps.isOpen).toEqual(false);
-        await waitFor(() => expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(['u1', 'u2']));
+        await waitFor(() => expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(testLocationId, ['u1', 'u2']));
         await waitFor(() => expect(result.current.isOpen).toEqual(false));
       });
     });

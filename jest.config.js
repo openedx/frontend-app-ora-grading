@@ -1,18 +1,21 @@
-const { createConfig } = require('@openedx/frontend-build');
+const { createConfig } = require('@openedx/frontend-base/tools');
 
-module.exports = createConfig('jest', {
+module.exports = createConfig('test', {
   setupFilesAfterEnv: [
-    'jest-expect-message',
-    '<rootDir>/src/setupTest.js',
+    '<rootDir>/src/setupTest.ts',
   ],
-  modulePaths: ['<rootDir>/src/'],
   coveragePathIgnorePatterns: [
-    'src/segment.js',
-    'src/postcss.config.js',
-    'testUtils', // don't unit test jest mocking tools
-    'src/data/services/lms/fakeData', // don't unit test mock data
-    'src/test', // don't unit test integration test utils
+    'src/setupTest.ts',
+    'src/i18n',
+    'src/__mocks__',
+    // Test helpers and mock data only ever imported by tests.
+    'testUtils',
+    'src/data/services/lms/fakeData',
+    'src/test',
   ],
-  testTimeout: 120000,
-  testEnvironment: 'jsdom',
+  moduleNameMapper: {
+    '\\.svg$': '<rootDir>/src/__mocks__/svg.js',
+    '\\.png$': '<rootDir>/src/__mocks__/file.js',
+    '^@src/(.*)$': '<rootDir>/src/$1',
+  },
 });

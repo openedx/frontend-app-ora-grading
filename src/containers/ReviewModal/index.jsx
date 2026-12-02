@@ -1,17 +1,12 @@
-import React from 'react';
-
 import { FullscreenModal, Truncate, useMediaQuery } from '@openedx/paragon';
 
-import LoadingMessage from 'components/LoadingMessage';
-import DemoWarning from 'containers/DemoWarning';
-import ReviewActions from 'containers/ReviewActions';
+import LoadingMessage from '@src/components/LoadingMessage';
+import ReviewActions from '@src/containers/ReviewActions';
 import ReviewContent from './ReviewContent';
 import CloseReviewConfirmModal from './components/CloseReviewConfirmModal';
 import messages from './messages';
 
 import * as hooks from './hooks';
-
-import './ReviewModal.scss';
 
 /**
  * <ReviewModal />
@@ -31,12 +26,7 @@ export const ReviewModal = () => {
     <FullscreenModal
       title={isMobile ? <Truncate lines={3}>{title}</Truncate> : title}
       isOpen={isOpen}
-      beforeBodyNode={(
-        <>
-          <ReviewActions />
-          <DemoWarning />
-        </>
-      )}
+      beforeBodyNode={<ReviewActions />}
       onClose={onClose}
       className="review-modal"
       modalBodyClassName="review-modal-body"

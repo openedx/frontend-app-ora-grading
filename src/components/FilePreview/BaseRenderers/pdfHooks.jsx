@@ -2,8 +2,8 @@ import { useState, useRef } from 'react';
 
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
 
-import { ErrorStatuses } from 'data/constants/requests';
-import { StrictDict } from 'utils';
+import { ErrorStatuses } from '@src/data/constants/requests';
+import { StrictDict } from '@src/utils';
 import * as module from './pdfHooks';
 
 export const errors = StrictDict({
@@ -11,9 +11,9 @@ export const errors = StrictDict({
 });
 
 export const state = StrictDict({
-  pageNumber: (val) => useState(val),
-  numPages: (val) => useState(val),
-  relativeHeight: (val) => useState(val),
+  pageNumber: (val) => useState(val), // eslint-disable-line react-hooks/rules-of-hooks
+  numPages: (val) => useState(val), // eslint-disable-line react-hooks/rules-of-hooks
+  relativeHeight: (val) => useState(val), // eslint-disable-line react-hooks/rules-of-hooks
 });
 
 export const initialState = {
@@ -40,7 +40,7 @@ export const rendererHooks = ({
 
   const setPageNumber = module.safeSetPageNumber({ numPages, rawSetPageNumber });
 
-  const wrapperRef = useRef();
+  const wrapperRef = useRef(); // eslint-disable-line react-hooks/rules-of-hooks
 
   return {
     pageNumber,

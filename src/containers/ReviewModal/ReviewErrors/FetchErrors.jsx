@@ -1,8 +1,6 @@
-import React from 'react';
+import { FormattedMessage } from '@openedx/frontend-base';
 
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
-
-import { useGrading, useRequests } from 'data/hooks';
+import { useGrading, useRequests } from '@src/data/hooks';
 
 import messages from './messages';
 

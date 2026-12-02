@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import TXTRenderer from './TXTRenderer';
+import * as textHooks from './textHooks';
 
 jest.mock('./textHooks', () => {
   const mockRendererHooks = jest.fn().mockReturnValue({ content: 'test-content' });
@@ -7,8 +8,6 @@ jest.mock('./textHooks', () => {
     rendererHooks: mockRendererHooks,
   };
 });
-
-const textHooks = require('./textHooks');
 
 describe('TXT Renderer Component', () => {
   const props = {

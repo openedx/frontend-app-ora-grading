@@ -1,16 +1,15 @@
-import React from 'react';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import api from 'data/services/lms/api';
-import { useGrading } from 'data/hooks';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { useGrading } from '@src/data/hooks';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 
 import { StartGradingButton } from '.';
 import messages from '../messages';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -22,7 +21,9 @@ jest.mock('data/services/lms/api', () => ({
 
 const deferred = () => {
   let resolve;
-  const promise = new Promise((res) => { resolve = res; });
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
   return { promise, resolve };
 };
 
@@ -73,7 +74,7 @@ describe('StartGradingButton', () => {
       const button = screen.getByRole('button', { name: text(messages.startGrading) });
       expect(button).toHaveClass('btn-primary');
       await user.click(button);
-      await waitFor(() => expect(api.lockSubmission).toHaveBeenCalledWith('u1'));
+      await waitFor(() => expect(api.lockSubmission).toHaveBeenCalledWith(testLocationId, 'u1'));
       expect(api.lockSubmission).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
@@ -118,7 +119,7 @@ describe('StartGradingButton', () => {
       render(graded);
       await user.click(screen.getByRole('button', { name: text(messages.overrideGrade) }));
       await user.click(screen.getByRole('button', { name: text(messages.overrideConfirmContinue) }));
-      await waitFor(() => expect(api.lockSubmission).toHaveBeenCalledWith('u1'));
+      await waitFor(() => expect(api.lockSubmission).toHaveBeenCalledWith(testLocationId, 'u1'));
       await waitFor(() => expect(
         screen.queryByText(text(messages.overrideConfirmTitle)),
       ).not.toBeInTheDocument());
@@ -150,7 +151,7 @@ describe('StartGradingButton', () => {
       render(inProgress);
       await user.click(screen.getByRole('button', { name: text(messages.stopGrading) }));
       await user.click(screen.getByRole('button', { name: text(messages.confirmStopGradingAction) }));
-      await waitFor(() => expect(api.unlockSubmission).toHaveBeenCalledWith('u1'));
+      await waitFor(() => expect(api.unlockSubmission).toHaveBeenCalledWith(testLocationId, 'u1'));
       expect(await screen.findByRole('button', { name: text(messages.startGrading) }))
         .toBeInTheDocument();
       expect(screen.queryByText(text(messages.confirmStopGradingTitle))).not.toBeInTheDocument();
@@ -162,7 +163,7 @@ describe('StartGradingButton', () => {
       await user.click(screen.getByRole('button', { name: text(messages.stopGrading) }));
       expect(screen.getByText(text(messages.confirmStopOverrideTitle))).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: text(messages.confirmStopOverrideAction) }));
-      await waitFor(() => expect(api.unlockSubmission).toHaveBeenCalledWith('u1'));
+      await waitFor(() => expect(api.unlockSubmission).toHaveBeenCalledWith(testLocationId, 'u1'));
     });
 
     it('is disabled while a grade submission is pending', async () => {

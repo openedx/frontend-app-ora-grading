@@ -5,11 +5,11 @@ import { Button, DataTableContext } from '@openedx/paragon';
 import * as module from './FilterStatusComponent';
 
 export const filterHooks = () => {
-  const { state, setAllFilters, headers } = React.useContext(DataTableContext);
+  const { state, setAllFilters, headers } = React.useContext(DataTableContext); // eslint-disable-line react-hooks/rules-of-hooks
   if (!setAllFilters || !state.filters) {
     return {};
   }
-  const clearFilters = React.useCallback(() => setAllFilters([]), [setAllFilters]);
+  const clearFilters = React.useCallback(() => setAllFilters([]), [setAllFilters]); // eslint-disable-line react-hooks/rules-of-hooks
   const headerMap = headers.reduce(
     (obj, cur) => ({ ...obj, [cur.id]: cur.Header }),
     {},

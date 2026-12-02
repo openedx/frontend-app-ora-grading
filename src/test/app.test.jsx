@@ -1,5 +1,3 @@
-/* eslint-disable import/no-extraneous-dependencies */
-import React from 'react';
 import {
   act,
   render,
@@ -8,33 +6,37 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { IntlProvider } from '@edx/frontend-platform/i18n';
+import { IntlProvider } from '@openedx/frontend-base';
 
-import api from 'data/services/lms/api';
-import urls from 'data/services/lms/urls';
-import fakeData from 'data/services/lms/fakeData';
-import lmsMessages from 'data/services/lms/messages';
-import { ErrorStatuses } from 'data/constants/requests';
-import { queryKeys } from 'data/queryKeys';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import listViewMessages from 'containers/ListView/messages';
-import reviewModalMessages from 'containers/ReviewModal/messages';
-import closeConfirmMessages from 'containers/ReviewModal/components/messages';
-import reviewErrorMessages from 'containers/ReviewModal/ReviewErrors/messages';
-import reviewActionsMessages from 'containers/ReviewActions/messages';
-import reviewActionsComponentsMessages from 'containers/ReviewActions/components/messages';
-import rubricMessages from 'containers/Rubric/messages';
-import { createQueryClient } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import urls from '@src/data/services/lms/urls';
+import fakeData from '@src/data/services/lms/fakeData';
+import lmsMessages from '@src/data/services/lms/messages';
+import { ErrorStatuses } from '@src/data/constants/requests';
+import { queryKeys } from '@src/data/queryKeys';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import listViewMessages from '@src/containers/ListView/messages';
+import reviewModalMessages from '@src/containers/ReviewModal/messages';
+import closeConfirmMessages from '@src/containers/ReviewModal/components/messages';
+import reviewErrorMessages from '@src/containers/ReviewModal/ReviewErrors/messages';
+import reviewActionsMessages from '@src/containers/ReviewActions/messages';
+import reviewActionsComponentsMessages from '@src/containers/ReviewActions/components/messages';
+import rubricMessages from '@src/containers/Rubric/messages';
+import { createQueryClient } from '@src/test/renderWithProviders';
 
-import App from 'App';
+import Main from '@src/Main';
 
 /**
- * Integration tests: the real App, GradingProvider and containers, with only the LMS API
+ * Integration tests: the real Main, GradingProvider and containers, with only the LMS API
  * (data/services/lms/api) mocked, backed by a small in-memory "server" built from fakeData.
  */
 
-jest.mock('data/services/lms/api', () => ({
+// A real usage key, as the LMS links to it: the route param has to carry its `:`, `+` and `@`.
+const usageKey = 'block-v1:edX+DemoX+Demo_Course+type@openassessment+block@0c4bd0e8c5a84f1d9ab1dd4d3ad8ab45';
+
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   fetchSubmissionFiles: jest.fn(),
@@ -45,17 +47,10 @@ jest.mock('data/services/lms/api', () => ({
   batchUnlockSubmissions: jest.fn(),
 }));
 
-jest.mock('@edx/frontend-platform/auth', () => ({
+jest.mock('@openedx/frontend-base', () => ({
+  ...jest.requireActual('@openedx/frontend-base'),
   getAuthenticatedHttpClient: jest.fn(),
   getLoginRedirectUrl: jest.fn(),
-}));
-
-jest.mock('@edx/frontend-component-header', () => ({
-  LearningHeader: () => 'Header',
-}));
-
-jest.mock('@edx/frontend-component-footer', () => ({
-  FooterSlot: () => 'Footer',
 }));
 
 jest.mock('react-pdf', () => ({
@@ -73,7 +68,6 @@ const { rubricConfig } = fakeData.oraMetadata;
 const submissionUUIDs = [0, 1, 2, 3, 4].map(fakeData.ids.submissionUUID);
 
 const initializeData = {
-  isEnabled: true,
   oraMetadata: fakeData.oraMetadata,
   courseMetadata: fakeData.courseMetadata,
   submissions: fakeData.submissions,
@@ -86,7 +80,10 @@ const httpError = (status, data) => Object.assign(new Error(`HTTP ${status}`), {
 const deferred = () => {
   let resolve;
   let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 };
 
@@ -106,17 +103,17 @@ const mockApi = () => {
   server = {};
   api.initializeApp.mockImplementation(() => Promise.resolve(initializeData));
   api.fetchSubmission.mockImplementation(
-    (submissionUUID) => Promise.resolve({ ...serverSubmission(submissionUUID) }),
+    (locationId, submissionUUID) => Promise.resolve({ ...serverSubmission(submissionUUID) }),
   );
-  api.lockSubmission.mockImplementation((submissionUUID) => {
+  api.lockSubmission.mockImplementation((locationId, submissionUUID) => {
     serverSubmission(submissionUUID).lockStatus = lockStatuses.inProgress;
     return Promise.resolve({ lockStatus: lockStatuses.inProgress });
   });
-  api.unlockSubmission.mockImplementation((submissionUUID) => {
+  api.unlockSubmission.mockImplementation((locationId, submissionUUID) => {
     serverSubmission(submissionUUID).lockStatus = lockStatuses.unlocked;
     return Promise.resolve({ lockStatus: lockStatuses.unlocked });
   });
-  api.updateGrade.mockImplementation((submissionUUID, gradeData) => {
+  api.updateGrade.mockImplementation((locationId, submissionUUID, gradeData) => {
     const result = {
       gradeData,
       gradeStatus: gradeStatuses.graded,
@@ -141,7 +138,11 @@ const renderApp = () => {
   return render(
     <QueryClientProvider client={queryClient}>
       <IntlProvider locale="en" messages={{}}>
-        <App />
+        <MemoryRouter initialEntries={[`/ora-grading/${usageKey}`]}>
+          <Routes>
+            <Route path="ora-grading/:locationId" element={<Main />} />
+          </Routes>
+        </MemoryRouter>
       </IntlProvider>
     </QueryClientProvider>,
   );
@@ -184,7 +185,6 @@ const waitForList = async () => {
 const openSelection = async () => {
   const rows = screen.getByRole('table').querySelectorAll('tbody tr');
   for (let i = 0; i < 5; i++) {
-    // eslint-disable-next-line no-await-in-loop
     await user.click(within(rows.item(i)).getByTitle('Toggle Row Selected'));
   }
   await user.click(screen.getByText('View selected responses (5)'));
@@ -251,8 +251,11 @@ describe('ORA grading app integration tests', () => {
 
     expect(listLoading()).toBeVisible();
     expect(api.initializeApp).toHaveBeenCalledTimes(1);
+    expect(api.initializeApp).toHaveBeenCalledWith(usageKey);
 
-    await act(async () => { firstLoad.reject(httpError(ErrorStatuses.badRequest)); });
+    await act(async () => {
+      firstLoad.reject(httpError(ErrorStatuses.badRequest));
+    });
     expect(
       await screen.findByText(listViewMessages.loadErrorHeading.defaultMessage),
     ).toBeVisible();
@@ -267,7 +270,9 @@ describe('ORA grading app integration tests', () => {
     await waitFor(() => expect(listLoading()).toBeVisible());
     expect(api.initializeApp).toHaveBeenCalledTimes(2);
 
-    await act(async () => { retry.resolve(initializeData); });
+    await act(async () => {
+      retry.resolve(initializeData);
+    });
     await waitForList();
     expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(10);
     expect(screen.getByText(fakeData.ids.username(0))).toBeVisible();
@@ -286,13 +291,15 @@ describe('ORA grading app integration tests', () => {
       await openSelection();
 
       expect(api.fetchSubmission).toHaveBeenCalledTimes(1);
-      expect(api.fetchSubmission).toHaveBeenCalledWith(submissionUUIDs[0]);
+      expect(api.fetchSubmission).toHaveBeenCalledWith(usageKey, submissionUUIDs[0]);
       expect(dialog().getByText(fakeData.ids.username(0))).toBeVisible();
       expect(reviewLoading()).toBeVisible();
       expect(nextNav()).toBeDisabled();
       expect(prevNav()).toBeDisabled();
 
-      await act(async () => { fetch.resolve(fakeData.mockSubmission(submissionUUIDs[0])); });
+      await act(async () => {
+        fetch.resolve(fakeData.mockSubmission(submissionUUIDs[0]));
+      });
       await waitForSubmission(0);
       expect(dialog().getByText(statusText(0))).toBeVisible();
       expect(nextNav()).toBeEnabled();
@@ -328,7 +335,9 @@ describe('ORA grading app integration tests', () => {
         await screen.findByText(listViewMessages.loadErrorHeading.defaultMessage),
       ).toBeVisible();
       // Give a refetch loop the chance to show itself.
-      await act(() => new Promise((resolve) => { setTimeout(resolve, 50); }));
+      await act(() => new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      }));
       expect(screen.getByText(listViewMessages.loadErrorHeading.defaultMessage)).toBeVisible();
       expect(api.initializeApp).toHaveBeenCalledTimes(2);
 
@@ -345,19 +354,21 @@ describe('ORA grading app integration tests', () => {
 
       api.fetchSubmission.mockRejectedValue(httpError(ErrorStatuses.serverError));
       act(() => {
-        queryClient.invalidateQueries({ queryKey: queryKeys.submission(submissionUUIDs[0]) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.submission(usageKey, submissionUUIDs[0]) });
       });
 
       expect(
         await dialog().findByText(reviewErrorMessages.loadErrorHeading.defaultMessage),
       ).toBeVisible();
-      await act(() => new Promise((resolve) => { setTimeout(resolve, 50); }));
+      await act(() => new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      }));
       expect(dialog().getByText(reviewErrorMessages.loadErrorHeading.defaultMessage)).toBeVisible();
       expect(api.fetchSubmission).toHaveBeenCalledTimes(2);
 
       // The reload button still works.
       api.fetchSubmission.mockImplementation(
-        (submissionUUID) => Promise.resolve({ ...serverSubmission(submissionUUID) }),
+        (locationId, submissionUUID) => Promise.resolve({ ...serverSubmission(submissionUUID) }),
       );
       await user.click(dialog().getByText(reviewErrorMessages.reloadSubmission.defaultMessage));
       await waitForSubmission(0);
@@ -369,7 +380,7 @@ describe('ORA grading app integration tests', () => {
       let showRubric = false;
       const verifyStep = async (index) => {
         await waitForSubmission(index);
-        expect(api.fetchSubmission).toHaveBeenLastCalledWith(submissionUUIDs[index]);
+        expect(api.fetchSubmission).toHaveBeenLastCalledWith(usageKey, submissionUUIDs[index]);
         expect(dialog().getByText(statusText(index))).toBeVisible();
         // A submission already in progress shows the rubric, which then stays shown.
         const { lockStatus } = fakeData.mockSubmission(submissionUUIDs[index]);
@@ -380,21 +391,25 @@ describe('ORA grading app integration tests', () => {
         expect(dialog().getByText(rubricButton.defaultMessage)).toBeVisible();
         expect(dialog().queryByText(rubricMessages.rubric.defaultMessage) !== null)
           .toEqual(showRubric);
-        if (index > 0) { expect(prevNav()).toBeEnabled(); } else { expect(prevNav()).toBeDisabled(); }
-        if (index < 4) { expect(nextNav()).toBeEnabled(); } else { expect(nextNav()).toBeDisabled(); }
+        if (index > 0) {
+          expect(prevNav()).toBeEnabled();
+        } else {
+          expect(prevNav()).toBeDisabled();
+        }
+        if (index < 4) {
+          expect(nextNav()).toBeEnabled();
+        } else {
+          expect(nextNav()).toBeDisabled();
+        }
       };
 
       await verifyStep(0);
       for (let i = 1; i < 5; i++) {
-        // eslint-disable-next-line no-await-in-loop
         await user.click(nextNav());
-        // eslint-disable-next-line no-await-in-loop
         await verifyStep(i);
       }
       for (let i = 3; i >= 0; i--) {
-        // eslint-disable-next-line no-await-in-loop
         await user.click(prevNav());
-        // eslint-disable-next-line no-await-in-loop
         await verifyStep(i);
       }
       expect(api.fetchSubmission).toHaveBeenCalledTimes(9);
@@ -412,7 +427,7 @@ describe('ORA grading app integration tests', () => {
           await dialog().findByText(rubricMessages.submitGrade.defaultMessage),
         ).toBeVisible();
         expect(api.lockSubmission).toHaveBeenCalledTimes(1);
-        expect(api.lockSubmission).toHaveBeenCalledWith(submissionUUIDs[0]);
+        expect(api.lockSubmission).toHaveBeenCalledWith(usageKey, submissionUUIDs[0]);
         expect(dialog().getByText(lmsMessages[lockStatuses.inProgress].defaultMessage)).toBeVisible();
 
         await fillRubric();
@@ -423,7 +438,7 @@ describe('ORA grading app integration tests', () => {
           await dialog().findByText(rubricMessages.gradeSubmitted.defaultMessage),
         ).toBeVisible();
         expect(api.updateGrade).toHaveBeenCalledTimes(1);
-        expect(api.updateGrade).toHaveBeenCalledWith(submissionUUIDs[0], expectedGradeData());
+        expect(api.updateGrade).toHaveBeenCalledWith(usageKey, submissionUUIDs[0], expectedGradeData());
         expect(dialog().getByText(lmsMessages.graded.defaultMessage)).toBeVisible();
         expect(
           dialog().getByText(reviewActionsComponentsMessages.overrideGrade.defaultMessage),
@@ -533,12 +548,14 @@ describe('ORA grading app integration tests', () => {
         }));
 
         await waitFor(() => expect(api.batchUnlockSubmissions).toHaveBeenCalledTimes(1));
-        expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(submissionUUIDs);
+        expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(usageKey, submissionUUIDs);
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         await waitFor(() => expect(api.initializeApp).toHaveBeenCalledTimes(2));
         expect(listLoading()).toBeVisible();
 
-        await act(async () => { reload.resolve(initializeData); });
+        await act(async () => {
+          reload.resolve(initializeData);
+        });
         await waitForList();
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });

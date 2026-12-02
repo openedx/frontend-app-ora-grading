@@ -1,16 +1,15 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import { Form } from '@openedx/paragon';
-import { useIntl } from '@edx/frontend-platform/i18n';
+import { useIntl } from '@openedx/frontend-base';
 
-import { feedbackRequirement } from 'data/services/lms/constants';
+import { feedbackRequirement } from '@src/data/services/lms/constants';
 import {
   useGrading,
   useRubricConfig,
   useSelectedSubmission,
   useValidation,
-} from 'data/hooks';
+} from '@src/data/hooks';
 import messages from './messages';
 
 /**

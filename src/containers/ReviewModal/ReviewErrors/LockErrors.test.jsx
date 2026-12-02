@@ -1,14 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import api from 'data/services/lms/api';
-import { useGrading, useRequests } from 'data/hooks';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { useGrading, useRequests } from '@src/data/hooks';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 
 import { LockErrors } from './LockErrors';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -73,7 +73,7 @@ describe('LockErrors component', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     expect(screen.getAllByText(contested)).toHaveLength(2);
     expect(api.lockSubmission).toHaveBeenCalledTimes(1);
-    expect(api.lockSubmission).toHaveBeenCalledWith('u1');
+    expect(api.lockSubmission).toHaveBeenCalledWith(testLocationId, 'u1');
   });
 
   it('renders the bad request error on a 400', async () => {
@@ -102,7 +102,7 @@ describe('LockErrors component', () => {
     const user = await renderAndLock();
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     await user.click(screen.getByText('next'));
-    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalledWith('u2'));
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalledWith(testLocationId, 'u2'));
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });
