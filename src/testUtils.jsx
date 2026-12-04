@@ -1,9 +1,8 @@
 import react from 'react';
-// eslint-disable-next-line import/no-extraneous-dependencies
 import { render } from '@testing-library/react';
-import { IntlProvider } from '@edx/frontend-platform/i18n';
+import { IntlProvider } from '@openedx/frontend-base';
 
-import { StrictDict } from 'utils';
+import { StrictDict } from '@src/utils';
 
 /**
  * Mocked formatMessage provided by react-intl
@@ -14,7 +13,6 @@ export const formatMessage = (msg, values) => {
     return message;
   }
   Object.keys(values).forEach((key) => {
-    // eslint-disable-next-line
     message = message.replace(`{${key}}`, values[key]);
   });
   return message;

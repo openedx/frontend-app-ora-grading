@@ -1,14 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import * as download from 'data/download';
-import { useGrading } from 'data/hooks';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import * as download from '@src/data/download';
+import { useGrading } from '@src/data/hooks';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 
 import { DownloadErrors } from './DownloadErrors';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -69,7 +69,7 @@ describe('DownloadErrors component', () => {
     await waitFor(() => expect(screen.getByText(heading)).toBeInTheDocument());
     expect(screen.getByText('file-1-failed.error')).toBeInTheDocument();
     expect(screen.getByText('file-2.failed')).toBeInTheDocument();
-    expect(downloadSpy).toHaveBeenCalledWith({ submissionUUID: 'u1', username: 'user-u1' });
+    expect(downloadSpy).toHaveBeenCalledWith({ locationId: testLocationId, submissionUUID: 'u1', username: 'user-u1' });
   });
 
   it('renders with no file list when the error has no files', async () => {
@@ -94,6 +94,6 @@ describe('DownloadErrors component', () => {
     await user.click(screen.getByText('Retry download'));
     await waitFor(() => expect(screen.queryByText(heading)).not.toBeInTheDocument());
     expect(downloadSpy).toHaveBeenCalledTimes(2);
-    expect(downloadSpy).toHaveBeenLastCalledWith({ submissionUUID: 'u1', username: 'user-u1' });
+    expect(downloadSpy).toHaveBeenLastCalledWith({ locationId: testLocationId, submissionUUID: 'u1', username: 'user-u1' });
   });
 });

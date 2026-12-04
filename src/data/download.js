@@ -1,8 +1,7 @@
 import * as zip from '@zip.js/zip.js';
 import FileSaver from 'file-saver';
 
-import { locationId } from 'data/constants/app';
-import api from 'data/services/lms/api';
+import api from '@src/data/services/lms/api';
 
 import * as module from './download';
 
@@ -28,23 +27,24 @@ export const genManifest = (files) => files.map(
  * Zip the blob output of a set of files with a manifest file.
  * @param {obj[]} files - list of file entries with downloadUrl, name, and description
  * @param {blob[]} blobs - file content blobs
+ * @param {string} username - used to name the zip file
+ * @param {string} locationId - ORA location, used to name the zip file
  * @return {Promise} - zip async process promise.
  */
-export const zipFiles = async (files, blobs, username) => {
+export const zipFiles = async (files, blobs, username, locationId) => {
   const zipWriter = new zip.ZipWriter(new zip.BlobWriter('application/zip'));
   await zipWriter.add('manifest.txt', new zip.TextReader(module.genManifest(files)));
 
   // forEach or map will create additional thread. It is less readable if we create more
   // promise or async function just to circumvent that.
   for (let i = 0; i < blobs.length; i++) {
-    // eslint-disable-next-line no-await-in-loop
     await zipWriter.add(`${i}-${files[i].name}`, new zip.BlobReader(blobs[i]), {
       bufferedWrite: true,
     });
   }
 
   const zipFile = await zipWriter.close();
-  const zipName = `${username}-${locationId()}.zip`;
+  const zipName = `${username}-${locationId}.zip`;
   FileSaver.saveAs(zipFile, zipName);
 };
 
@@ -73,10 +73,8 @@ export const downloadBlobs = async (files) => {
   const blobs = [];
   const errors = [];
 
-  // eslint-disable-next-line no-restricted-syntax
   for (const file of files) {
     try {
-      // eslint-disable-next-line no-await-in-loop
       blobs.push(await module.downloadFile(file));
     } catch (error) {
       errors.push(file.name);
@@ -89,12 +87,13 @@ export const downloadBlobs = async (files) => {
 };
 
 /**
+ * @param {string} locationId
  * @param {string} submissionUUID
  * @returns Promise
  */
-export const getSubmissionFiles = async (submissionUUID) => {
+export const getSubmissionFiles = async (locationId, submissionUUID) => {
   try {
-    const { files } = await api.fetchSubmissionFiles(submissionUUID);
+    const { files } = await api.fetchSubmissionFiles(locationId, submissionUUID);
     return files;
   } catch {
     throw FetchSubmissionFilesException();
@@ -104,12 +103,13 @@ export const getSubmissionFiles = async (submissionUUID) => {
 /**
  * Download all files for a submission as a zip file.
  * Rejects, without downloading the zip, if any of the files fail to fetch.
+ * @param {string} locationId
  * @param {string} submissionUUID
  * @param {string} username - used to name the zip file
  * @return {Promise}
  */
-export const downloadFiles = ({ submissionUUID, username }) => (
-  module.getSubmissionFiles(submissionUUID)
+export const downloadFiles = ({ locationId, submissionUUID, username }) => (
+  module.getSubmissionFiles(locationId, submissionUUID)
     .then(module.downloadBlobs)
-    .then(({ blobs, files }) => module.zipFiles(files, blobs, username))
+    .then(({ blobs, files }) => module.zipFiles(files, blobs, username, locationId))
 );

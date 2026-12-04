@@ -1,6 +1,6 @@
 import sortBy from 'lodash/sortBy';
 
-import { lockStatuses } from 'data/services/lms/constants';
+import { lockStatuses } from '@src/data/services/lms/constants';
 
 /**
  * Returns the submission list in default order for the table.

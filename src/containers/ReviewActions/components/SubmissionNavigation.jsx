@@ -1,10 +1,8 @@
-import React from 'react';
-
 import { Icon, IconButton } from '@openedx/paragon';
 import { ChevronLeft, ChevronRight } from '@openedx/paragon/icons';
-import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
+import { FormattedMessage, useIntl } from '@openedx/frontend-base';
 
-import { useGrading, useNavigation } from 'data/hooks';
+import { useGrading, useNavigation } from '@src/data/hooks';
 import messages from './messages';
 
 /**

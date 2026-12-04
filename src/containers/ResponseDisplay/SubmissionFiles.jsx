@@ -1,13 +1,12 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import {
   Card, Collapsible, Icon, DataTable, Button,
 } from '@openedx/paragon';
 import { ArrowDropDown, ArrowDropUp, WarningFilled } from '@openedx/paragon/icons';
-import { useIntl } from '@edx/frontend-platform/i18n';
+import { useIntl } from '@openedx/frontend-base';
 
-import { downloadAllLimit, downloadSingleLimit } from 'data/constants/files';
+import { downloadAllLimit, downloadSingleLimit } from '@src/data/constants/files';
 
 import FileNameCell from './components/FileNameCell';
 import FileExtensionCell from './components/FileExtensionCell';

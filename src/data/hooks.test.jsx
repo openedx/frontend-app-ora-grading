@@ -1,13 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import api from 'data/services/lms/api';
-import { lockStatuses, gradeStatuses } from 'data/services/lms/constants';
-import { createWrapper } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { lockStatuses, gradeStatuses } from '@src/data/services/lms/constants';
+import { createWrapper, testLocationId } from '@src/test/renderWithProviders';
 
 import { queryKeys } from './queryKeys';
 import * as hooks from './hooks';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
 }));
@@ -25,7 +25,6 @@ const rubricConfig = {
   ],
 };
 const initializeData = {
-  isEnabled: true,
   courseMetadata: {
     title: 'course', org: 'org', number: '101', courseId: 'course-id',
   },
@@ -86,7 +85,6 @@ describe('data hooks', () => {
   describe('initialize data hooks', () => {
     const useAll = () => ({
       course: hooks.useCourseMetadata(),
-      isEnabled: hooks.useIsEnabled(),
       ora: hooks.useOraMetadata(),
       rubric: hooks.useRubricConfig(),
       list: hooks.useSubmissionsList(),
@@ -95,9 +93,10 @@ describe('data hooks', () => {
       api.initializeApp.mockReturnValue(new Promise(() => {}));
       const { result } = renderWith(useAll);
       expect(result.current.course.courseId).toEqual('');
-      expect(result.current.isEnabled).toEqual(false);
       expect(result.current.ora.name).toEqual('');
       expect(result.current.ora.prompts).toEqual([]);
+      expect(result.current.ora.isIndividual).toEqual(false);
+      expect(result.current.ora.isTeam).toEqual(false);
       expect(result.current.rubric.config).toEqual(null);
       expect(result.current.rubric.feedbackConfig).toBeUndefined();
       expect(result.current.rubric.feedbackPrompt).toBeUndefined();
@@ -114,13 +113,13 @@ describe('data hooks', () => {
         courseMetadata: initializeData.courseMetadata,
         courseId: 'course-id',
       });
-      expect(result.current.isEnabled).toEqual(true);
       expect(result.current.ora).toEqual({
         oraMetadata: initializeData.oraMetadata,
         name: 'ora',
         prompts: ['p1'],
         fileUploadResponseConfig: 'optional',
         isIndividual: false,
+        isTeam: true,
       });
       const { rubric } = result.current;
       expect(rubric.config).toEqual(rubricConfig);
@@ -134,6 +133,16 @@ describe('data hooks', () => {
       expect(result.current.list.listData[0].gradingStatus).toEqual(lockStatuses.locked);
       expect(result.current.list.isEmptySubmissionData).toEqual(false);
     });
+    it('report an individual ORA as not a team ORA', () => {
+      const { result } = renderWith(() => hooks.useOraMetadata(), {
+        initializeData: {
+          ...initializeData,
+          oraMetadata: { ...initializeData.oraMetadata, type: 'individual' },
+        },
+      });
+      expect(result.current.isIndividual).toEqual(true);
+      expect(result.current.isTeam).toEqual(false);
+    });
   });
 
   describe('useRequests().initialize', () => {
@@ -141,12 +150,18 @@ describe('data hooks', () => {
       let resolve;
       const { result } = renderWith(() => hooks.useRequests().initialize, { initializeData });
       expect(result.current.isLoaded).toBe(true);
-      api.initializeApp.mockReturnValue(new Promise((res) => { resolve = res; }));
-      act(() => { result.current.refetch(); });
+      api.initializeApp.mockReturnValue(new Promise((res) => {
+        resolve = res;
+      }));
+      act(() => {
+        result.current.refetch();
+      });
       await waitFor(() => expect(result.current.isFetching).toBe(true));
       expect(result.current.isLoaded).toBe(false);
       expect(result.current.hasError).toBe(false);
-      await act(async () => { resolve(initializeData); });
+      await act(async () => {
+        resolve(initializeData);
+      });
       await waitFor(() => expect(result.current.isLoaded).toBe(true));
     });
     it('exposes the error status once failed', async () => {
@@ -271,7 +286,7 @@ describe('data hooks', () => {
       });
       expect(result.current).toBe(true);
       act(() => {
-        queryClient.fetchQuery({ queryKey: queryKeys.submission('x'), queryFn: () => new Promise(() => {}) });
+        queryClient.fetchQuery({ queryKey: queryKeys.submission(testLocationId, 'x'), queryFn: () => new Promise(() => {}) });
       });
       await waitFor(() => expect(result.current).toBe(false));
     });

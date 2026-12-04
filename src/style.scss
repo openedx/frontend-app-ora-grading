@@ -1,0 +1,49 @@
+// App-scoped runtime styles. Imported once from `Main.tsx`.
+//
+// The Paragon custom-media breakpoints file below must be `@use`d at the top
+// of every SCSS entry that uses `@media (--pgn-size-breakpoint-*)`: each SCSS
+// entry is its own PostCSS pass and does not inherit declarations from
+// siblings. Component partials pulled in via `@use` below share this pass, so
+// this single declaration covers all of them.
+//
+// In the shell this stylesheet stays loaded after the user leaves the app, so
+// every rule is scoped: `.ora-grading-app` for the list page (`Main.tsx`), and
+// `.review-modal` for the review `FullscreenModal`, which renders in Paragon's
+// portal outside `<main>`.
+@use "@openedx/paragon/styles/css/core/custom-media-breakpoints.css";
+
+@use "./containers/ListView/ListView";
+@use "./containers/ReviewModal/ReviewModal";
+@use "./containers/ReviewActions/ReviewActions";
+@use "./containers/Rubric/Rubric";
+@use "./containers/ResponseDisplay/ResponseDisplay";
+@use "./components/FilePreview/FileCard";
+
+.review-modal {
+  .pgn__modal-close-container {
+    right: 1rem !important;
+  }
+
+  .pgn__modal-body-content {
+    & img {
+      object-fit: contain;
+      max-width: 100%;
+      height: auto;
+    }
+
+    & blockquote > p {
+      border-left: 2px solid var(--pgn-color-gray-200);
+      margin-left: 1.5rem;
+      padding-left: 1rem;
+    }
+  }
+}
+
+// `ConfirmModal` is its own `AlertModal` in the portal, not inside
+// `.review-modal`. Its `ora-grading-` prefixed class scopes the rule to this
+// app, so it cannot match other apps' modals in the same portal.
+#paragon-portal-root {
+  .ora-grading-confirm-modal .pgn__modal-body {
+    overflow: hidden;
+  }
+}

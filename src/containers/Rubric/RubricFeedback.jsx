@@ -1,16 +1,14 @@
-import React from 'react';
-
 import { Form } from '@openedx/paragon';
-import { FormattedMessage, useIntl } from '@edx/frontend-platform/i18n';
+import { FormattedMessage, useIntl } from '@openedx/frontend-base';
 
-import { feedbackRequirement } from 'data/services/lms/constants';
+import { feedbackRequirement } from '@src/data/services/lms/constants';
 import {
   useGrading,
   useRubricConfig,
   useSelectedSubmission,
   useValidation,
-} from 'data/hooks';
-import InfoPopover from 'components/InfoPopover';
+} from '@src/data/hooks';
+import InfoPopover from '@src/components/InfoPopover';
 
 import messages from './messages';
 

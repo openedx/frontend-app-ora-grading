@@ -1,15 +1,18 @@
 import { mutationKeys, queryKeys } from './queryKeys';
 import { oraMutationOptions, oraQueryOptions } from './queryOptions';
 
+const locationId = 'test-location-id';
+
 describe('queryKeys', () => {
   it('scopes every key under the app and the ORA location', () => {
-    expect(queryKeys.base()).toEqual(['ora-grading', 'fake-location-id']);
-    expect(queryKeys.initialize()).toEqual(['ora-grading', 'fake-location-id', 'initialize']);
-    expect(queryKeys.submission('uuid')).toEqual(
-      ['ora-grading', 'fake-location-id', 'submission', 'uuid'],
+    expect(queryKeys.base(locationId)).toEqual(['ora-grading', locationId]);
+    expect(queryKeys.initialize(locationId)).toEqual(['ora-grading', locationId, 'initialize']);
+    expect(queryKeys.submission(locationId, 'uuid')).toEqual(
+      ['ora-grading', locationId, 'submission', 'uuid'],
     );
+    expect(mutationKeys.base(locationId)).toEqual(['ora-grading', locationId]);
     ['setLock', 'submitGrade', 'batchUnlock', 'downloadFiles'].forEach((key) => {
-      expect(mutationKeys[key]()).toEqual(['ora-grading', 'fake-location-id', key]);
+      expect(mutationKeys[key](locationId)).toEqual(['ora-grading', locationId, key]);
     });
   });
 });

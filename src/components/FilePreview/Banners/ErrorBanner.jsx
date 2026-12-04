@@ -1,9 +1,8 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import { Alert, Button } from '@openedx/paragon';
 import { Info } from '@openedx/paragon/icons';
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
+import { FormattedMessage } from '@openedx/frontend-base';
 
 const messageShape = PropTypes.shape({
   id: PropTypes.string,

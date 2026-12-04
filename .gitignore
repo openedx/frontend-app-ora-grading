@@ -1,29 +1,20 @@
-.DS_Store
-.eslintcache
 node_modules
 npm-debug.log
 coverage
 
 dist/
-public/samples/
+packages/
+/.turbo
+/turbo.json
+/*.tgz
 
-### pyenv ###
-.python-version
-
-### Emacs ###
-*~
-*.swo
-*.swp
-
-### Development environments ###
-.idea
-.vscode
-
-# Local package dependencies
-module.config.js
-
-### transifex ###
+### i18n ###
 src/i18n/transifex_input.json
-temp
+src/i18n/messages.ts
+src/i18n/messages/
 
-src/i18n/messages
+### Editors ###
+.DS_Store
+*~
+/temp
+/.vscode

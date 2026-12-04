@@ -1,15 +1,13 @@
-import React from 'react';
-
 import {
   Alert,
   Button,
   Hyperlink,
 } from '@openedx/paragon';
 import { Info } from '@openedx/paragon/icons';
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
+import { FormattedMessage, getLinkProps } from '@openedx/frontend-base';
 
-import urls from 'data/services/lms/urls';
-import { useCourseMetadata, useRequests } from 'data/hooks';
+import { useCourseMetadata, useRequests } from '@src/data/hooks';
+import { openResponsesUrl } from '@src/data/links';
 
 import messages from './messages';
 
@@ -24,7 +22,7 @@ export const ListError = () => {
       variant="danger"
       icon={Info}
       actions={[
-        <Button onClick={() => refetch()}>
+        <Button key="reload" onClick={() => refetch()}>
           <FormattedMessage {...messages.reloadSubmissions} />
         </Button>,
       ]}
@@ -37,7 +35,7 @@ export const ListError = () => {
           {...messages.loadErrorMessage}
           values={{
             backToResponses: (
-              <Hyperlink destination={urls.openResponse(courseId)}>
+              <Hyperlink {...getLinkProps(openResponsesUrl(courseId))}>
                 <FormattedMessage {...messages.backToResponsesLowercase} />
               </Hyperlink>
             ),

@@ -1,4 +1,4 @@
-import { StrictDict } from 'utils';
+import { StrictDict } from '@src/utils';
 
 /**
  * Client-side grading state: which submissions are selected for review, which one is active,
@@ -80,7 +80,9 @@ export const updateGradingData = (state, submissionUUID, data) => ({
  */
 export const updateCriterion = (state, submissionUUID, orderNum, data) => {
   const entry = state.gradingData[submissionUUID];
-  if (!Array.isArray(entry?.criteria)) { return state; }
+  if (!Array.isArray(entry?.criteria)) {
+    return state;
+  }
   const criteria = [...entry.criteria];
   criteria[orderNum] = { ...entry.criteria[orderNum], ...data };
   return updateGradingData(state, submissionUUID, { ...entry, criteria });
@@ -109,7 +111,9 @@ export const reducer = (state, { type, payload }) => {
   }
   switch (type) {
     case actionTypes.openReview:
-      if (!payload || payload.length === 0) { return state; }
+      if (!payload || payload.length === 0) {
+        return state;
+      }
       return {
         ...state,
         selection: payload,

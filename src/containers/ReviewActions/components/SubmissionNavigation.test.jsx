@@ -1,15 +1,14 @@
-import React from 'react';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import api from 'data/services/lms/api';
-import { useGrading } from 'data/hooks';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { useGrading } from '@src/data/hooks';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 
 import { SubmissionNavigation } from './SubmissionNavigation';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -27,7 +26,9 @@ const submission = {
 };
 const deferred = () => {
   let resolve;
-  const promise = new Promise((res) => { resolve = res; });
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
   return { promise, resolve };
 };
 const selection = ['u1', 'u2', 'u3', 'u4', 'u5'];
@@ -111,7 +112,7 @@ describe('SubmissionNavigation component', () => {
     await waitForIdle();
     await user.click(prevButton());
     expect(screen.getByText('2 of 5')).toBeInTheDocument();
-    await waitFor(() => expect(api.fetchSubmission).toHaveBeenLastCalledWith('u2'));
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenLastCalledWith(testLocationId, 'u2'));
   });
 
   it('loads the next submission when next button is clicked', async () => {
@@ -120,6 +121,6 @@ describe('SubmissionNavigation component', () => {
     await waitForIdle();
     await user.click(nextButton());
     expect(screen.getByText('4 of 5')).toBeInTheDocument();
-    await waitFor(() => expect(api.fetchSubmission).toHaveBeenLastCalledWith('u4'));
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenLastCalledWith(testLocationId, 'u4'));
   });
 });

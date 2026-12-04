@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { MathJax } from 'better-react-mathjax';
 
 import { Card } from '@openedx/paragon';
@@ -7,14 +7,13 @@ import createDOMPurify from 'dompurify';
 
 import parse from 'html-react-parser';
 
-import { useOraMetadata, useSelectedSubmission } from 'data/hooks';
-import { fileUploadResponseOptions } from 'data/services/lms/constants';
+import { useOraMetadata, useSelectedSubmission } from '@src/data/hooks';
+import { fileUploadResponseOptions } from '@src/data/services/lms/constants';
 
-import { getConfig } from '@edx/frontend-platform';
+import { getSiteConfig } from '@openedx/frontend-base';
 import SubmissionFiles from './SubmissionFiles';
 import PreviewDisplay from './PreviewDisplay';
 import PromptDisplay from './PromptDisplay';
-import './ResponseDisplay.scss';
 
 const defaultResponse = {
   text: [],
@@ -34,7 +33,7 @@ export const ResponseDisplay = () => {
   const formattedHtml = useMemo(() => {
     const purify = createDOMPurify(window);
     return (text) => {
-      const cleanedText = text.replaceAll(/\.\.\/asset/g, `${getConfig().LMS_BASE_URL}/asset`);
+      const cleanedText = text.replaceAll(/\.\.\/asset/g, `${getSiteConfig().lmsBaseUrl}/asset`);
       return parse(purify.sanitize(cleanedText));
     };
   }, []);

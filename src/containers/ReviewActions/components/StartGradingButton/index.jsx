@@ -1,7 +1,5 @@
-import React from 'react';
-
 import { Button } from '@openedx/paragon';
-import { useIntl } from '@edx/frontend-platform/i18n';
+import { useIntl } from '@openedx/frontend-base';
 
 import StopGradingConfirmModal from '../StopGradingConfirmModal';
 import OverrideGradeConfirmModal from '../OverrideGradeConfirmModal';

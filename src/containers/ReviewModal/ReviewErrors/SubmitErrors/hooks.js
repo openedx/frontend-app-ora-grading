@@ -1,5 +1,5 @@
-import { useGrading, useRequests } from 'data/hooks';
-import { ErrorStatuses } from 'data/constants/requests';
+import { useGrading, useRequests } from '@src/data/hooks';
+import { ErrorStatuses } from '@src/data/constants/requests';
 
 import messages from './messages';
 import * as module from './hooks';
@@ -35,8 +35,8 @@ export const errorProps = ({
 };
 
 export const rendererHooks = ({ intl }) => {
-  const { submitGrade } = useGrading();
-  const { errorStatus, reset } = useRequests().submitGrade;
+  const { submitGrade } = useGrading(); // eslint-disable-line react-hooks/rules-of-hooks
+  const { errorStatus, reset } = useRequests().submitGrade; // eslint-disable-line react-hooks/rules-of-hooks
 
   if (!errorStatus) {
     return { show: false };

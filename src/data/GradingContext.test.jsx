@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import api from 'data/services/lms/api';
-import { lockStatuses, gradeStatuses } from 'data/services/lms/constants';
-import { createWrapper } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { lockStatuses, gradeStatuses } from '@src/data/services/lms/constants';
+import { createWrapper } from '@src/test/renderWithProviders';
 
 import * as download from './download';
 import { useGrading } from './GradingContext';
@@ -13,7 +13,7 @@ import {
   useValidation,
 } from './hooks';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   fetchSubmissionFiles: jest.fn(),
@@ -22,6 +22,9 @@ jest.mock('data/services/lms/api', () => ({
   batchUnlockSubmissions: jest.fn(),
   updateGrade: jest.fn(),
 }));
+
+// Not the default test location, to prove the provider's location reaches every key and call.
+const locationId = 'block-v1:org+course+run+type@openassessment+block@grading-context';
 
 const rubricConfig = {
   feedback: 'required',
@@ -52,7 +55,6 @@ const listEntry = (submissionUUID) => ({
   lockStatus: lockStatuses.unlocked,
 });
 const initializeData = {
-  isEnabled: true,
   courseMetadata: {
     title: 'course', org: 'org', number: '101', courseId: 'course-id',
   },
@@ -74,7 +76,10 @@ const httpError = (status, data) => Object.assign(new Error(`HTTP ${status}`), {
 const deferred = () => {
   let resolve;
   let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 };
 
@@ -87,18 +92,22 @@ const useEverything = () => ({
 });
 
 const setup = (options = {}) => {
-  const { wrapper, queryClient } = createWrapper({ initializeData, ...options });
+  const { wrapper, queryClient } = createWrapper({ locationId, initializeData, ...options });
   const hook = renderHook(useEverything, { wrapper });
   return { ...hook, queryClient };
 };
 
 const openAndLoad = async (result, uuids = ['u1', 'u2']) => {
-  act(() => { result.current.grading.openReview(uuids); });
+  act(() => {
+    result.current.grading.openReview(uuids);
+  });
   await waitFor(() => expect(result.current.requests.fetchSubmission.isLoaded).toBe(true));
 };
 
 const startGrading = async (result) => {
-  act(() => { result.current.grading.startGrading(); });
+  act(() => {
+    result.current.grading.startGrading();
+  });
   await waitFor(() => expect(result.current.requests.setLock.isSuccess).toBe(true));
 };
 
@@ -115,7 +124,7 @@ describe('GradingProvider', () => {
   it('throws if useGrading is used outside of a GradingProvider', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderHook(() => useGrading())).toThrow(/GradingProvider/);
-    console.error.mockRestore(); // eslint-disable-line no-console
+    console.error.mockRestore();
   });
 
   it('seeds state from gradingState', () => {
@@ -135,14 +144,16 @@ describe('GradingProvider', () => {
       await openAndLoad(result);
       expect(result.current.grading.showReview).toBe(true);
       expect(api.fetchSubmission).toHaveBeenCalledTimes(1);
-      expect(api.fetchSubmission).toHaveBeenCalledWith('u1');
+      expect(api.fetchSubmission).toHaveBeenCalledWith(locationId, 'u1');
       expect(result.current.selected.submissionUUID).toEqual('u1');
       expect(result.current.selected.username).toEqual('user-u1');
       expect(result.current.selected.response).toEqual(submission().response);
     });
     it('does nothing for an empty selection', () => {
       const { result } = setup();
-      act(() => { result.current.grading.openReview([]); });
+      act(() => {
+        result.current.grading.openReview([]);
+      });
       expect(result.current.grading.showReview).toBe(false);
     });
   });
@@ -152,7 +163,7 @@ describe('GradingProvider', () => {
       const { result } = setup();
       await openAndLoad(result);
       await startGrading(result);
-      expect(api.lockSubmission).toHaveBeenCalledWith('u1');
+      expect(api.lockSubmission).toHaveBeenCalledWith(locationId, 'u1');
       expect(result.current.grading.showRubric).toBe(true);
       expect(result.current.selected.lockStatus).toEqual(lockStatuses.inProgress);
       expect(result.current.selected.isGrading).toBe(true);
@@ -167,7 +178,9 @@ describe('GradingProvider', () => {
       api.lockSubmission.mockRejectedValue(httpError(409, { lockStatus: lockStatuses.locked }));
       const { result } = setup();
       await openAndLoad(result);
-      act(() => { result.current.grading.startGrading(); });
+      act(() => {
+        result.current.grading.startGrading();
+      });
       await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
       expect(api.lockSubmission).toHaveBeenCalledTimes(1);
       expect(result.current.requests.setLock.errorStatus).toEqual(409);
@@ -181,7 +194,9 @@ describe('GradingProvider', () => {
       api.lockSubmission.mockRejectedValue(httpError(409));
       const { result } = setup();
       await openAndLoad(result);
-      act(() => { result.current.grading.startGrading(); });
+      act(() => {
+        result.current.grading.startGrading();
+      });
       await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
       expect(api.lockSubmission).toHaveBeenCalledTimes(1);
       expect(result.current.requests.setLock.errorStatus).toEqual(409);
@@ -194,7 +209,9 @@ describe('GradingProvider', () => {
       api.lockSubmission.mockRejectedValue(httpError(500, { lockStatus: lockStatuses.locked }));
       const { result } = setup();
       await openAndLoad(result);
-      act(() => { result.current.grading.startGrading(); });
+      act(() => {
+        result.current.grading.startGrading();
+      });
       await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
       expect(result.current.requests.setLock.errorStatus).toEqual(500);
       expect(result.current.selected.lockStatus).toEqual(lockStatuses.unlocked);
@@ -204,8 +221,12 @@ describe('GradingProvider', () => {
       api.fetchSubmission.mockReturnValue(new Promise(() => {}));
       api.lockSubmission.mockRejectedValue(httpError(409, { lockStatus: lockStatuses.locked }));
       const { result } = setup();
-      act(() => { result.current.grading.openReview(['u1']); });
-      act(() => { result.current.grading.startGrading(); });
+      act(() => {
+        result.current.grading.openReview(['u1']);
+      });
+      act(() => {
+        result.current.grading.startGrading();
+      });
       await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
       expect(result.current.selected.submission).toBeUndefined();
     });
@@ -214,7 +235,9 @@ describe('GradingProvider', () => {
       api.lockSubmission.mockRejectedValue(new Error('Network Error'));
       const { result } = setup();
       await openAndLoad(result);
-      act(() => { result.current.grading.startGrading(); });
+      act(() => {
+        result.current.grading.startGrading();
+      });
       await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
       expect(result.current.requests.setLock.isPending).toBe(false);
       expect(result.current.requests.setLock.errorStatus).toBeUndefined();
@@ -228,9 +251,11 @@ describe('GradingProvider', () => {
       const { result } = setup();
       await openAndLoad(result);
       await startGrading(result);
-      act(() => { result.current.grading.cancelGrading(); });
+      act(() => {
+        result.current.grading.cancelGrading();
+      });
       await waitFor(() => expect(result.current.selected.isGrading).toBe(false));
-      expect(api.unlockSubmission).toHaveBeenCalledWith('u1');
+      expect(api.unlockSubmission).toHaveBeenCalledWith(locationId, 'u1');
       expect(result.current.selected.lockStatus).toEqual(lockStatuses.unlocked);
       expect(result.current.selected.gradeStatus).toEqual(gradeStatuses.ungraded);
       expect(result.current.grading.gradingData).toEqual({});
@@ -239,17 +264,27 @@ describe('GradingProvider', () => {
 
   describe('submitGrade', () => {
     const fillDraft = (result) => {
-      act(() => { result.current.grading.setRubricFeedback('overall'); });
-      act(() => { result.current.grading.setCriterionOption({ orderNum: 0, value: 'good' }); });
-      act(() => { result.current.grading.setCriterionOption({ orderNum: 1, value: 'fair' }); });
-      act(() => { result.current.grading.setCriterionFeedback({ orderNum: 0, value: 'nice' }); });
+      act(() => {
+        result.current.grading.setRubricFeedback('overall');
+      });
+      act(() => {
+        result.current.grading.setCriterionOption({ orderNum: 0, value: 'good' });
+      });
+      act(() => {
+        result.current.grading.setCriterionOption({ orderNum: 1, value: 'fair' });
+      });
+      act(() => {
+        result.current.grading.setCriterionFeedback({ orderNum: 0, value: 'nice' });
+      });
     };
 
     it('shows validation and sends nothing when the draft is invalid', async () => {
       const { result } = setup();
       await openAndLoad(result);
       await startGrading(result);
-      act(() => { result.current.grading.submitGrade(); });
+      act(() => {
+        result.current.grading.submitGrade();
+      });
       expect(api.updateGrade).not.toHaveBeenCalled();
       expect(result.current.validation.show).toBe(true);
       expect(result.current.validation.overallFeedbackIsInvalid).toBe(true);
@@ -269,9 +304,11 @@ describe('GradingProvider', () => {
       await startGrading(result);
       fillDraft(result);
       const draft = result.current.selected.gradingData;
-      act(() => { result.current.grading.submitGrade(); });
+      act(() => {
+        result.current.grading.submitGrade();
+      });
       await waitFor(() => expect(result.current.requests.submitGrade.isSuccess).toBe(true));
-      expect(api.updateGrade).toHaveBeenCalledWith('u1', draft);
+      expect(api.updateGrade).toHaveBeenCalledWith(locationId, 'u1', draft);
       expect(result.current.selected.gradeStatus).toEqual(gradeStatuses.graded);
       expect(result.current.selected.isGrading).toBe(false);
       expect(result.current.selected.score).toEqual(response.gradeData.score);
@@ -289,7 +326,9 @@ describe('GradingProvider', () => {
       await openAndLoad(result);
       await startGrading(result);
       fillDraft(result);
-      act(() => { result.current.grading.submitGrade(); });
+      act(() => {
+        result.current.grading.submitGrade();
+      });
       await waitFor(() => expect(result.current.requests.submitGrade.isError).toBe(true));
       expect(api.updateGrade).toHaveBeenCalledTimes(1);
       expect(result.current.requests.submitGrade.errorStatus).toEqual(409);
@@ -306,12 +345,35 @@ describe('GradingProvider', () => {
       await openAndLoad(result);
       await startGrading(result);
       fillDraft(result);
-      act(() => { result.current.grading.submitGrade(); });
+      act(() => {
+        result.current.grading.submitGrade();
+      });
       await waitFor(() => expect(result.current.requests.submitGrade.isError).toBe(true));
       expect(result.current.selected.isGrading).toBe(false);
       expect(result.current.selected.lockStatus).toEqual(lockStatuses.unlocked);
       expect(result.current.selected.gradeStatus).toEqual(gradeStatuses.ungraded);
       expect(result.current.grading.gradingData).toEqual({});
+    });
+
+    it('sends nothing for a team ORA, even with a valid draft', async () => {
+      const teamData = {
+        ...initializeData,
+        oraMetadata: { ...initializeData.oraMetadata, type: 'team' },
+      };
+      api.initializeApp.mockResolvedValue(teamData);
+      const { result } = setup({ initializeData: teamData });
+      await openAndLoad(result);
+      await startGrading(result);
+      fillDraft(result);
+      const draft = result.current.selected.gradingData;
+      act(() => {
+        result.current.grading.submitGrade();
+      });
+      await act(() => Promise.resolve());
+      expect(api.updateGrade).not.toHaveBeenCalled();
+      expect(result.current.requests.submitGrade.isIdle).toBe(true);
+      expect(result.current.selected.isGrading).toBe(true);
+      expect(result.current.selected.gradingData).toEqual(draft);
     });
 
     it('an error with no response ends as a plain failure, keeping the draft', async () => {
@@ -320,7 +382,9 @@ describe('GradingProvider', () => {
       await openAndLoad(result);
       await startGrading(result);
       fillDraft(result);
-      act(() => { result.current.grading.submitGrade(); });
+      act(() => {
+        result.current.grading.submitGrade();
+      });
       await waitFor(() => expect(result.current.requests.submitGrade.isError).toBe(true));
       expect(result.current.requests.submitGrade.errorStatus).toBeUndefined();
       expect(result.current.selected.isGrading).toBe(true);
@@ -334,15 +398,19 @@ describe('GradingProvider', () => {
       const { result } = setup();
       await openAndLoad(result);
       await startGrading(result);
-      act(() => { result.current.grading.setRubricFeedback('my draft'); });
+      act(() => {
+        result.current.grading.setRubricFeedback('my draft');
+      });
       // From now on the server reports u1 as in progress (we hold the lock).
-      api.fetchSubmission.mockImplementation((uuid) => Promise.resolve(submission(
+      api.fetchSubmission.mockImplementation((location, uuid) => Promise.resolve(submission(
         uuid === 'u1' ? { lockStatus: lockStatuses.inProgress } : {},
       )));
 
       expect(result.current.nav.hasNext).toBe(true);
       expect(result.current.nav.hasPrev).toBe(false);
-      act(() => { result.current.grading.next(); });
+      act(() => {
+        result.current.grading.next();
+      });
       expect(result.current.nav.activeIndex).toEqual(1);
       await waitFor(() => expect(result.current.requests.fetchSubmission.isLoaded).toBe(true));
       expect(result.current.selected.submissionUUID).toEqual('u2');
@@ -350,9 +418,11 @@ describe('GradingProvider', () => {
       expect(result.current.nav.hasNext).toBe(false);
       expect(result.current.nav.hasPrev).toBe(true);
 
-      act(() => { result.current.grading.prev(); });
+      act(() => {
+        result.current.grading.prev();
+      });
       await waitFor(() => expect(result.current.requests.fetchSubmission.isLoaded).toBe(true));
-      expect(api.fetchSubmission.mock.calls.map(([uuid]) => uuid)).toEqual(['u1', 'u2', 'u1']);
+      expect(api.fetchSubmission.mock.calls.map(([, uuid]) => uuid)).toEqual(['u1', 'u2', 'u1']);
       expect(result.current.selected.isGrading).toBe(true);
       expect(result.current.selected.overallFeedback).toEqual('my draft');
       expect(result.current.grading.hasGradingProgress).toBe(true);
@@ -365,14 +435,20 @@ describe('GradingProvider', () => {
         .mockRejectedValue(download.DownloadException(['a.pdf']));
       const { result } = setup({ gradingState: { gradingData: {} } });
       await openAndLoad(result);
-      act(() => { result.current.grading.downloadFiles(); });
+      act(() => {
+        result.current.grading.downloadFiles();
+      });
       await waitFor(() => expect(result.current.requests.downloadFiles.isError).toBe(true));
-      expect(downloadSpy).toHaveBeenCalledWith({ submissionUUID: 'u1', username: 'user-u1' });
+      expect(downloadSpy).toHaveBeenCalledWith({ locationId, submissionUUID: 'u1', username: 'user-u1' });
       expect(result.current.requests.downloadFiles.error.files).toEqual(['a.pdf']);
-      act(() => { result.current.grading.startGrading(); });
+      act(() => {
+        result.current.grading.startGrading();
+      });
       await waitFor(() => expect(result.current.requests.setLock.isError).toBe(true));
 
-      act(() => { result.current.grading.next(); });
+      act(() => {
+        result.current.grading.next();
+      });
       expect(result.current.requests.downloadFiles.isIdle).toBe(true);
       expect(result.current.requests.submitGrade.isIdle).toBe(true);
       expect(result.current.requests.setLock.isError).toBe(true);
@@ -398,7 +474,9 @@ describe('GradingProvider', () => {
     it('a later startGrading still seeds the full draft', async () => {
       const { result } = setup();
       await openAndLoad(result);
-      act(() => { result.current.grading.setRubricFeedback('too early'); });
+      act(() => {
+        result.current.grading.setRubricFeedback('too early');
+      });
       await startGrading(result);
       await waitFor(() => expect(result.current.selected.gradingData).toEqual({
         showValidation: false,
@@ -435,10 +513,15 @@ describe('GradingProvider', () => {
       await waitFor(() => expect(result.current.requests.initialize.isLoaded).toBe(true));
       expect(api.initializeApp).not.toHaveBeenCalled(); // seeded
       await openAndLoad(result);
-      act(() => { result.current.grading.setShowRubric(true); });
-      act(() => { result.current.grading.closeReview(); });
+      act(() => {
+        result.current.grading.setShowRubric(true);
+      });
+      act(() => {
+        result.current.grading.closeReview();
+      });
       await waitFor(() => expect(api.initializeApp).toHaveBeenCalledTimes(1));
-      expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(['u1', 'u2']);
+      expect(api.initializeApp).toHaveBeenCalledWith(locationId);
+      expect(api.batchUnlockSubmissions).toHaveBeenCalledWith(locationId, ['u1', 'u2']);
       expect(api.batchUnlockSubmissions.mock.invocationCallOrder[0])
         .toBeLessThan(api.initializeApp.mock.invocationCallOrder[0]);
       expect(result.current.grading.showReview).toBe(false);
@@ -449,7 +532,9 @@ describe('GradingProvider', () => {
       api.batchUnlockSubmissions.mockRejectedValue(new Error('nope'));
       const { result } = setup();
       await openAndLoad(result);
-      act(() => { result.current.grading.closeReview(); });
+      act(() => {
+        result.current.grading.closeReview();
+      });
       await waitFor(() => expect(result.current.requests.batchUnlock.isError).toBe(true));
       expect(result.current.grading.showReview).toBe(true);
       expect(api.initializeApp).not.toHaveBeenCalled();
@@ -463,20 +548,28 @@ describe('GradingProvider', () => {
       const { result } = setup();
       await openAndLoad(result);
       expect(result.current.nav.allowNavigation).toBe(true);
-      act(() => { result.current.grading.startGrading(); });
+      act(() => {
+        result.current.grading.startGrading();
+      });
       await waitFor(() => expect(result.current.requests.setLock.isPending).toBe(true));
       expect(result.current.nav.allowNavigation).toBe(false);
-      await act(async () => { lock.resolve({ lockStatus: lockStatuses.inProgress }); });
+      await act(async () => {
+        lock.resolve({ lockStatus: lockStatuses.inProgress });
+      });
       await waitFor(() => expect(result.current.nav.allowNavigation).toBe(true));
     });
     it('is false while a query is fetching', async () => {
       const fetch = deferred();
       api.fetchSubmission.mockReturnValue(fetch.promise);
       const { result } = setup();
-      act(() => { result.current.grading.openReview(['u1']); });
+      act(() => {
+        result.current.grading.openReview(['u1']);
+      });
       await waitFor(() => expect(result.current.requests.fetchSubmission.isFetching).toBe(true));
       expect(result.current.nav.allowNavigation).toBe(false);
-      await act(async () => { fetch.resolve(submission()); });
+      await act(async () => {
+        fetch.resolve(submission());
+      });
       await waitFor(() => expect(result.current.nav.allowNavigation).toBe(true));
     });
   });
@@ -485,10 +578,14 @@ describe('GradingProvider', () => {
     it('refetches the selected submission after a failure', async () => {
       api.fetchSubmission.mockRejectedValueOnce(httpError(500));
       const { result } = setup();
-      act(() => { result.current.grading.openReview(['u1']); });
+      act(() => {
+        result.current.grading.openReview(['u1']);
+      });
       await waitFor(() => expect(result.current.requests.fetchSubmission.hasError).toBe(true));
       expect(result.current.requests.fetchSubmission.errorStatus).toEqual(500);
-      await act(async () => { await result.current.requests.fetchSubmission.refetch(); });
+      await act(async () => {
+        await result.current.requests.fetchSubmission.refetch();
+      });
       await waitFor(() => expect(result.current.requests.fetchSubmission.isLoaded).toBe(true));
       expect(api.fetchSubmission).toHaveBeenCalledTimes(2);
       expect(result.current.requests.fetchSubmission.hasError).toBe(false);
@@ -498,7 +595,9 @@ describe('GradingProvider', () => {
   it('reopening the review refetches the submission', async () => {
     const { result } = setup();
     await openAndLoad(result, ['u1']);
-    act(() => { result.current.grading.closeReview(); });
+    act(() => {
+      result.current.grading.closeReview();
+    });
     await waitFor(() => expect(result.current.grading.showReview).toBe(false));
     await openAndLoad(result, ['u1']);
     expect(api.fetchSubmission).toHaveBeenCalledTimes(2);

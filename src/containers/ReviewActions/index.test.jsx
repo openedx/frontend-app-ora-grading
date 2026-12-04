@@ -1,13 +1,13 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import api from 'data/services/lms/api';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders } from '@src/test/renderWithProviders';
 
 import { ReviewActions } from '.';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -27,7 +27,6 @@ jest.mock('./components/SubmissionNavigation', () => {
 });
 
 const initializeData = (type = 'individual') => ({
-  isEnabled: true,
   courseMetadata: { courseId: 'course-id' },
   oraMetadata: {
     name: 'ora', type, prompts: [], rubricConfig: { feedback: 'optional', criteria: [] },

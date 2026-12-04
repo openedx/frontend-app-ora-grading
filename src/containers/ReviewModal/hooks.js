@@ -1,18 +1,18 @@
 import React from 'react';
 
-import { StrictDict } from 'utils';
-import { useGrading, useOraMetadata, useRequests } from 'data/hooks';
+import { StrictDict } from '@src/utils';
+import { useGrading, useOraMetadata, useRequests } from '@src/data/hooks';
 
 export const state = StrictDict({
-  showConfirmCloseReviewGrade: (val) => React.useState(val),
+  showConfirmCloseReviewGrade: (val) => React.useState(val), // eslint-disable-line react-hooks/rules-of-hooks
 });
 
 export const rendererHooks = () => {
   const [show, setShow] = state.showConfirmCloseReviewGrade(false);
 
-  const { closeReview, hasGradingProgress, showReview: isOpen } = useGrading();
-  const { isLoaded, errorStatus } = useRequests().fetchSubmission;
-  const { name: oraName } = useOraMetadata();
+  const { closeReview, hasGradingProgress, showReview: isOpen } = useGrading(); // eslint-disable-line react-hooks/rules-of-hooks
+  const { isLoaded, errorStatus } = useRequests().fetchSubmission; // eslint-disable-line react-hooks/rules-of-hooks
+  const { name: oraName } = useOraMetadata(); // eslint-disable-line react-hooks/rules-of-hooks
 
   const onClose = () => {
     if (hasGradingProgress) {

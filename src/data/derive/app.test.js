@@ -1,4 +1,4 @@
-import { feedbackRequirement, oraTypes } from 'data/services/lms/constants';
+import { feedbackRequirement, oraTypes } from '@src/data/services/lms/constants';
 
 import * as app from './app';
 
@@ -24,7 +24,6 @@ const { rubricConfig } = oraMetadata;
 
 describe('app derivations', () => {
   test('defaults match the old app slice initial state', () => {
-    expect(app.defaults.isEnabled).toEqual(false);
     expect(app.defaults.courseMetadata).toEqual({
       name: '', number: '', org: '', courseId: '',
     });
@@ -51,6 +50,11 @@ describe('app derivations', () => {
     test('isIndividual', () => {
       expect(app.ora.isIndividual({ type: oraTypes.individual })).toEqual(true);
       expect(app.ora.isIndividual({ type: oraTypes.team })).toEqual(false);
+    });
+    test('isTeam is true only for a team ORA, not before the type is known', () => {
+      expect(app.ora.isTeam({ type: oraTypes.team })).toEqual(true);
+      expect(app.ora.isTeam({ type: oraTypes.individual })).toEqual(false);
+      expect(app.ora.isTeam({ type: '' })).toEqual(false);
     });
   });
   describe('rubric', () => {

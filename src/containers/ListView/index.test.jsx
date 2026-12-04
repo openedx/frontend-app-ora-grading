@@ -1,16 +1,15 @@
-import React from 'react';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import api from 'data/services/lms/api';
-import { queryKeys } from 'data/queryKeys';
-import { lockStatuses, gradeStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { queryKeys } from '@src/data/queryKeys';
+import { lockStatuses, gradeStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 
 import { ListView } from '.';
 import messages from './messages';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -20,7 +19,7 @@ jest.mock('data/services/lms/api', () => ({
   fetchSubmissionFiles: jest.fn(),
 }));
 
-jest.mock('containers/ReviewModal', () => {
+jest.mock('@src/containers/ReviewModal', () => {
   const ReviewModal = () => <div data-testid="review-modal">ReviewModal</div>;
   return ReviewModal;
 });
@@ -52,7 +51,6 @@ jest.mock('./EmptySubmission', () => {
 
 const courseId = 'test-course-id';
 const initializeData = (submissions) => ({
-  isEnabled: true,
   courseMetadata: {
     title: 'course', org: 'org', number: '101', courseId,
   },
@@ -77,7 +75,10 @@ const httpError = (status, data) => Object.assign(new Error(`HTTP ${status}`), {
 const deferred = () => {
   let resolve;
   let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 };
 
@@ -95,7 +96,9 @@ describe('ListView component', () => {
     await screen.findByTestId('submissions-table');
     first.unmount();
     // gcTime: 0 drops the query on the next tick.
-    await act(() => new Promise((resolve) => { setTimeout(resolve, 10); }));
+    await act(() => new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    }));
 
     renderWithProviders(<ListView />, { queryClient: first.queryClient });
     await screen.findByTestId('submissions-table');
@@ -144,12 +147,16 @@ describe('ListView component', () => {
 
     const refetch = deferred();
     api.initializeApp.mockReturnValue(refetch.promise);
-    act(() => { queryClient.invalidateQueries({ queryKey: queryKeys.initialize() }); });
+    act(() => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.initialize(testLocationId) });
+    });
 
     await waitFor(() => expect(spinner()).toBeInTheDocument());
     expect(screen.queryByTestId('submissions-table')).not.toBeInTheDocument();
 
-    await act(async () => { refetch.resolve(withSubmissions); });
+    await act(async () => {
+      refetch.resolve(withSubmissions);
+    });
     expect(await screen.findByTestId('submissions-table')).toBeInTheDocument();
     expect(spinner()).not.toBeInTheDocument();
   });
@@ -177,7 +184,9 @@ describe('ListView component', () => {
     await waitFor(() => expect(spinner()).toBeInTheDocument());
     expect(reloadButton()).not.toBeInTheDocument();
 
-    await act(async () => { retry.resolve(withSubmissions); });
+    await act(async () => {
+      retry.resolve(withSubmissions);
+    });
     expect(await screen.findByTestId('submissions-table')).toBeInTheDocument();
     expect(reloadButton()).not.toBeInTheDocument();
   });

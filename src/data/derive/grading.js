@@ -1,4 +1,4 @@
-import { lockStatuses } from 'data/services/lms/constants';
+import { lockStatuses } from '@src/data/services/lms/constants';
 
 /*************************************************
  * Selection / navigation
@@ -50,6 +50,7 @@ export const isGrading = (gradingStatus) => gradingStatus === lockStatuses.inPro
  * @return {object} - { submissionUUID, username, teamName, dateSubmitted, ... }
  */
 export const staticData = (submission) => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { grade, gradeStatus, ...rest } = submission;
   return rest;
 };

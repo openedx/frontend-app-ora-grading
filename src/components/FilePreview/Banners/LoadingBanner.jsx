@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { Alert, Spinner } from '@openedx/paragon';
 
 export const LoadingBanner = () => (

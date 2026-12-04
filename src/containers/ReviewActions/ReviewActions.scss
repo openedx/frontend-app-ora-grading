@@ -1,42 +1,47 @@
 // action reviews
-.review-actions {
-  padding: var(--pgn-spacing-spacer-3);
-  flex-direction: row;
-  background-color: var(--pgn-color-light-200);
+// `ReviewActions` is the review modal's `beforeBodyNode`, inside `.review-modal`.
+.review-modal {
+  .review-actions {
+    padding: var(--pgn-spacing-spacer-3);
+    flex-direction: row;
+    background-color: var(--pgn-color-light-200);
 
-  .review-actions-username {
-    flex-grow: 1;
-  }
-  .review-actions-status {
-    margin-left: var(--pgn-spacing-spacer-3);
-    vertical-align: middle;
-  }
-  .review-actions-group {
-    margin-left: 0;
-    flex-shrink: 0;
-    align-self: stretch;
+    .review-actions-username {
+      flex-grow: 1;
+    }
+    .review-actions-status {
+      margin-left: var(--pgn-spacing-spacer-3);
+      vertical-align: middle;
+    }
+    .review-actions-group {
+      margin-left: 0;
+      flex-shrink: 0;
+      align-self: stretch;
 
-    .submission-navigation {
-      float: right;
-      padding: var(--pgn-spacing-spacer-1);
+      .submission-navigation {
+        float: right;
+        padding: var(--pgn-spacing-spacer-1);
+      }
+    }
+  }
+
+  @media (--pgn-size-breakpoint-max-width-md) {
+    .review-actions {
+      flex-direction: column;
+      align-items: flex-start !important;
+    }
+
+    .review-actions-username {
+      padding-bottom:var(--pgn-spacing-spacer-3);
     }
   }
 }
 
-@media (--pgn-size-breakpoint-max-width-md) {
-  .review-actions {
-    flex-direction: column;
-    align-items: flex-start !important;
-  }
-
-  .review-actions-username {
-    padding-bottom:var(--pgn-spacing-spacer-3);
-  }
-}
-
-
+// Unscoped: popovers render at `body` via `OverlayTrigger`, outside both
+// `.ora-grading-app` and `.review-modal`. The `ora-grading-` prefix keeps the
+// class from matching popovers of other apps in the same shell.
 @media (--pgn-size-breakpoint-max-width-xs) {
-  .overlay-help-popover {
+  .ora-grading-help-popover {
     max-width: calc(100% - 60px) !important;
   }
 }

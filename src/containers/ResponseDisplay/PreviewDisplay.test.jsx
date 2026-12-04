@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { FileTypes } from 'data/constants/files';
+import { FileTypes } from '@src/data/constants/files';
 import { renderWithIntl } from '../../testUtils';
 import { PreviewDisplay } from './PreviewDisplay';
 

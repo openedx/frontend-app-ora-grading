@@ -35,7 +35,6 @@ const getFiles = (submissionUUID) => {
   return files;
 };
 
-// eslint-disable-next-line
 export const mockSubmission = (submissionUUID) => ({
   response: {
     text: [responseText(submissionUUID)],

@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { gradingStatuses } from 'data/services/lms/constants';
+import { gradingStatuses } from '@src/data/services/lms/constants';
 import messages from '../data/services/lms/messages';
 import { renderWithIntl } from '../testUtils';
 import { StatusBadge } from './StatusBadge';

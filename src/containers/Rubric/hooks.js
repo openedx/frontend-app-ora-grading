@@ -1,13 +1,11 @@
-import React from 'react';
-
-import { StrictDict } from 'utils';
+import { StrictDict } from '@src/utils';
 import {
   useGrading,
-  useIsEnabled,
+  useOraMetadata,
   useRequests,
   useRubricConfig,
   useSelectedSubmission,
-} from 'data/hooks';
+} from '@src/data/hooks';
 
 export const ButtonStates = StrictDict({
   default: 'default',
@@ -17,12 +15,11 @@ export const ButtonStates = StrictDict({
 });
 
 export const rendererHooks = () => {
-  const [showDemoAlert, setShowDemoAlert] = React.useState(false);
-  const { criteriaIndices } = useRubricConfig();
-  const { isGrading } = useSelectedSubmission();
-  const isEnabled = useIsEnabled();
-  const { submitGrade: submitGradeRequest, setLock: setLockRequest } = useRequests();
-  const { submitGrade } = useGrading();
+  const { criteriaIndices } = useRubricConfig(); // eslint-disable-line react-hooks/rules-of-hooks
+  const { isGrading } = useSelectedSubmission(); // eslint-disable-line react-hooks/rules-of-hooks
+  const { submitGrade: submitGradeRequest, setLock: setLockRequest } = useRequests(); // eslint-disable-line react-hooks/rules-of-hooks
+  const { submitGrade } = useGrading(); // eslint-disable-line react-hooks/rules-of-hooks
+  const { isTeam } = useOraMetadata(); // eslint-disable-line react-hooks/rules-of-hooks
 
   const isCompleted = submitGradeRequest.isSuccess;
   const isPending = (submitGradeRequest.isPending || setLockRequest.isPending);
@@ -45,17 +42,11 @@ export const rendererHooks = () => {
     criteria,
     showFooter: isGrading || isCompleted,
     buttonProps: {
-      onClick: () => (
-        !isEnabled
-          ? setShowDemoAlert(true)
-          : submitGrade()
-      ),
+      // Team ORAs cannot be graded here: StatefulButton passes `disabled` through to the button.
+      onClick: () => (isTeam ? undefined : submitGrade()),
       state: submitButtonState,
       disabledStates: [ButtonStates.pending, ButtonStates.complete],
-    },
-    demoAlertProps: {
-      isOpen: showDemoAlert,
-      onClose: () => setShowDemoAlert(false),
+      disabled: isTeam,
     },
   };
 };

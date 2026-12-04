@@ -1,13 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import api from 'data/services/lms/api';
-import { useGrading } from 'data/hooks';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { createWrapper } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { useGrading } from '@src/data/hooks';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { createWrapper, testLocationId } from '@src/test/renderWithProviders';
 
 import * as hooks from './hooks';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -33,14 +33,13 @@ const rubricConfig = {
     },
   ],
 };
-const makeInitializeData = (isEnabled = true) => ({
-  isEnabled,
+const initializeData = {
   courseMetadata: { courseId: 'course-id' },
   oraMetadata: {
     name: 'ora', type: 'individual', prompts: [], rubricConfig,
   },
   submissions: { [submissionUUID]: { submissionUUID, username: 'user' } },
-});
+};
 const draft = {
   overallFeedback: 'overall',
   criteria: rubricConfig.criteria.map(({ name, orderNum, options }) => ({
@@ -64,9 +63,14 @@ const unlocked = {
   gradeData: {},
 };
 
-const renderRubricHooks = ({ isEnabled = true, submission = inProgress } = {}) => {
+const teamInitializeData = {
+  ...initializeData,
+  oraMetadata: { ...initializeData.oraMetadata, type: 'team' },
+};
+
+const renderRubricHooks = ({ submission = inProgress, isTeam = false } = {}) => {
   const { wrapper } = createWrapper({
-    initializeData: makeInitializeData(isEnabled),
+    initializeData: isTeam ? teamInitializeData : initializeData,
     submissions: { [submissionUUID]: submission },
     gradingState,
   });
@@ -107,7 +111,9 @@ describe('Rubric hooks', () => {
       it('is true once the grade is submitted', async () => {
         api.updateGrade.mockResolvedValue({ ...unlocked, gradeStatus: gradeStatuses.graded });
         const { result } = renderRubricHooks();
-        act(() => { result.current.hook.buttonProps.onClick(); });
+        act(() => {
+          result.current.hook.buttonProps.onClick();
+        });
         await waitFor(() => expect(result.current.hook.buttonProps.state)
           .toEqual(hooks.ButtonStates.complete));
         expect(result.current.grading.requests.submitGrade.isSuccess).toEqual(true);
@@ -123,6 +129,14 @@ describe('Rubric hooks', () => {
           hooks.ButtonStates.complete,
         ]);
       });
+      it('is not disabled for an individual ORA', () => {
+        const { result } = renderRubricHooks();
+        expect(result.current.hook.buttonProps.disabled).toEqual(false);
+      });
+      it('is disabled for a team ORA', () => {
+        const { result } = renderRubricHooks({ isTeam: true });
+        expect(result.current.hook.buttonProps.disabled).toEqual(true);
+      });
       it('starts in the default state', () => {
         const { result } = renderRubricHooks();
         expect(result.current.hook.buttonProps.state).toEqual(hooks.ButtonStates.default);
@@ -130,43 +144,46 @@ describe('Rubric hooks', () => {
       it('is pending while the grade request is pending', async () => {
         api.updateGrade.mockReturnValue(new Promise(() => {}));
         const { result } = renderRubricHooks();
-        act(() => { result.current.hook.buttonProps.onClick(); });
+        act(() => {
+          result.current.hook.buttonProps.onClick();
+        });
         await waitFor(() => expect(result.current.hook.buttonProps.state)
           .toEqual(hooks.ButtonStates.pending));
       });
       it('is pending while the lock request is pending', async () => {
         api.unlockSubmission.mockReturnValue(new Promise(() => {}));
         const { result } = renderRubricHooks();
-        act(() => { result.current.grading.cancelGrading(); });
+        act(() => {
+          result.current.grading.cancelGrading();
+        });
         await waitFor(() => expect(result.current.hook.buttonProps.state)
           .toEqual(hooks.ButtonStates.pending));
       });
       describe('onClick', () => {
-        it('shows the demo alert and submits nothing if the app is not enabled', () => {
-          const { result } = renderRubricHooks({ isEnabled: false });
-          expect(result.current.hook.demoAlertProps.isOpen).toEqual(false);
-          act(() => { result.current.hook.buttonProps.onClick(); });
-          expect(result.current.hook.demoAlertProps.isOpen).toEqual(true);
-          expect(api.updateGrade).not.toHaveBeenCalled();
-        });
-        it('submits the grade if the app is enabled', async () => {
+        it('submits the grade', async () => {
           api.updateGrade.mockResolvedValue({ ...unlocked, gradeStatus: gradeStatuses.graded });
           const { result } = renderRubricHooks();
-          act(() => { result.current.hook.buttonProps.onClick(); });
+          act(() => {
+            result.current.hook.buttonProps.onClick();
+          });
           await waitFor(() => expect(api.updateGrade).toHaveBeenCalledTimes(1));
-          expect(api.updateGrade).toHaveBeenCalledWith(submissionUUID, { ...draft, showValidation: false });
-          expect(result.current.hook.demoAlertProps.isOpen).toEqual(false);
+          expect(api.updateGrade).toHaveBeenCalledWith(
+            testLocationId,
+            submissionUUID,
+            { ...draft, showValidation: false },
+          );
         });
-      });
-    });
-
-    describe('demoAlertProps', () => {
-      it('on close, hides the demo alert', () => {
-        const { result } = renderRubricHooks({ isEnabled: false });
-        act(() => { result.current.hook.buttonProps.onClick(); });
-        expect(result.current.hook.demoAlertProps.isOpen).toEqual(true);
-        act(() => { result.current.hook.demoAlertProps.onClose(); });
-        expect(result.current.hook.demoAlertProps.isOpen).toEqual(false);
+        it('submits nothing for a team ORA', async () => {
+          const { result } = renderRubricHooks({ isTeam: true });
+          act(() => {
+            result.current.hook.buttonProps.onClick();
+          });
+          // Give a mutation the chance to start, then prove none did.
+          await act(() => Promise.resolve());
+          expect(api.updateGrade).not.toHaveBeenCalled();
+          expect(result.current.grading.requests.submitGrade.isIdle).toBe(true);
+          expect(result.current.hook.buttonProps.state).toEqual(hooks.ButtonStates.default);
+        });
       });
     });
   });

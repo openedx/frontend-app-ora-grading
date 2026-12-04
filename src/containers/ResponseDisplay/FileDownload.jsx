@@ -1,12 +1,17 @@
-import React from 'react';
-import { FormattedMessage } from '@edx/frontend-platform/i18n';
+import { FormattedMessage } from '@openedx/frontend-base';
 
 import {
   StatefulButton,
   Icon,
 } from '@openedx/paragon';
+import {
+  Check,
+  Download,
+  Refresh,
+  SpinnerSimple,
+} from '@openedx/paragon/icons';
 
-import { useGrading, useRequests } from 'data/hooks';
+import { useGrading, useRequests } from '@src/data/hooks';
 import messages from './messages';
 
 export const statusMapping = {
@@ -26,10 +31,10 @@ export const FileDownload = () => {
       state={statusMapping[status]}
       onClick={() => downloadFiles()}
       icons={{
-        default: <Icon className="fa fa-download" />,
-        pending: <Icon className="fa fa-spinner fa-spin" />,
-        complete: <Icon className="fa fa-check" />,
-        failed: <Icon className="fa fa-refresh" />,
+        default: <Icon src={Download} />,
+        pending: <Icon src={SpinnerSimple} className="icon-spin" />,
+        complete: <Icon src={Check} />,
+        failed: <Icon src={Refresh} />,
       }}
       labels={{
         default: <FormattedMessage {...messages.downloadFiles} />,

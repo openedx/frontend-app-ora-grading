@@ -1,14 +1,13 @@
-import React from 'react';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import api from 'data/services/lms/api';
-import { useGrading } from 'data/hooks';
-import { gradeStatuses, lockStatuses } from 'data/services/lms/constants';
-import { renderWithProviders } from 'test/renderWithProviders';
+import api from '@src/data/services/lms/api';
+import { useGrading } from '@src/data/hooks';
+import { gradeStatuses, lockStatuses } from '@src/data/services/lms/constants';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 import { SubmissionsTable } from './SubmissionsTable';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -83,7 +82,6 @@ const teamSubmissions = {
 };
 
 const initializeData = ({ type = 'individual', submissions = individualSubmissions } = {}) => ({
-  isEnabled: true,
   courseMetadata: { courseId: 'test-course-id' },
   oraMetadata: { name: 'ora', type, prompts: [] },
   submissions,
@@ -171,7 +169,7 @@ describe('SubmissionsTable component', () => {
     expect(screen.getByTestId('selection')).toHaveTextContent('false:');
     await userEvent.setup().click(screen.getByRole('button', { name: 'View all responses' }));
     expect(screen.getByTestId('selection')).toHaveTextContent('true:uuid-1,uuid-2,uuid-3');
-    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalledWith('uuid-1'));
+    await waitFor(() => expect(api.fetchSubmission).toHaveBeenCalledWith(testLocationId, 'uuid-1'));
     expect(api.fetchSubmission).toHaveBeenCalledTimes(1);
   });
 });

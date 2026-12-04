@@ -1,4 +1,4 @@
-import React, {
+import {
   createContext,
   useContext,
   useEffect,
@@ -7,10 +7,11 @@ import React, {
 import PropTypes from 'prop-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import api from 'data/services/lms/api';
-import { ErrorStatuses } from 'data/constants/requests';
-import { lockStatuses } from 'data/services/lms/constants';
+import api from '@src/data/services/lms/api';
+import { ErrorStatuses } from '@src/data/constants/requests';
+import { lockStatuses, oraTypes } from '@src/data/services/lms/constants';
 
+import { useLocationId } from './LocationIdContext';
 import { mutationKeys, queryKeys } from './queryKeys';
 import { oraMutationOptions, oraQueryOptions } from './queryOptions';
 import { actions, initialState as reducerInitialState, reducer } from './gradingReducer';
@@ -43,6 +44,7 @@ export const GradingProvider = ({ children, initialState = {} }) => {
     (seed) => ({ ...reducerInitialState, ...seed }),
   );
   const queryClient = useQueryClient();
+  const locationId = useLocationId();
 
   const {
     selection,
@@ -53,10 +55,10 @@ export const GradingProvider = ({ children, initialState = {} }) => {
   const selectedUUID = derive.selectedSubmissionUUID(selection, activeIndex);
 
   // Read lazily (not subscribed): only needed inside actions and callbacks.
-  const getInitializeData = () => queryClient.getQueryData(queryKeys.initialize());
+  const getInitializeData = () => queryClient.getQueryData(queryKeys.initialize(locationId));
   const getRubricConfig = () => getInitializeData()?.oraMetadata?.rubricConfig;
   const patchSubmission = (submissionUUID, patch) => queryClient.setQueryData(
-    queryKeys.submission(submissionUUID),
+    queryKeys.submission(locationId, submissionUUID),
     (old) => (old ? { ...old, ...patch } : old),
   );
 
@@ -65,17 +67,19 @@ export const GradingProvider = ({ children, initialState = {} }) => {
   const submissionKeyUUID = showReview ? selectedUUID : null;
   const submissionQuery = useQuery({
     ...oraQueryOptions,
-    queryKey: queryKeys.submission(submissionKeyUUID),
-    queryFn: () => api.fetchSubmission(submissionKeyUUID),
+    queryKey: queryKeys.submission(locationId, submissionKeyUUID),
+    queryFn: () => api.fetchSubmission(locationId, submissionKeyUUID),
     enabled: !!submissionKeyUUID,
   });
   const submission = submissionQuery.data;
 
   const setLockMutation = useMutation({
     ...oraMutationOptions,
-    mutationKey: mutationKeys.setLock(),
+    mutationKey: mutationKeys.setLock(locationId),
     mutationFn: ({ value, submissionUUID }) => (
-      value ? api.lockSubmission(submissionUUID) : api.unlockSubmission(submissionUUID)
+      value
+        ? api.lockSubmission(locationId, submissionUUID)
+        : api.unlockSubmission(locationId, submissionUUID)
     ),
     onSuccess: (response, { value, submissionUUID }) => {
       if (value) {
@@ -99,8 +103,10 @@ export const GradingProvider = ({ children, initialState = {} }) => {
 
   const submitGradeMutation = useMutation({
     ...oraMutationOptions,
-    mutationKey: mutationKeys.submitGrade(),
-    mutationFn: ({ submissionUUID, gradeData }) => api.updateGrade(submissionUUID, gradeData),
+    mutationKey: mutationKeys.submitGrade(locationId),
+    mutationFn: ({ submissionUUID, gradeData }) => (
+      api.updateGrade(locationId, submissionUUID, gradeData)
+    ),
     onSuccess: (response, { submissionUUID }) => {
       // completeGrading
       patchSubmission(submissionUUID, {
@@ -125,19 +131,19 @@ export const GradingProvider = ({ children, initialState = {} }) => {
 
   const batchUnlockMutation = useMutation({
     ...oraMutationOptions,
-    mutationKey: mutationKeys.batchUnlock(),
-    mutationFn: (submissionUUIDs) => api.batchUnlockSubmissions(submissionUUIDs),
+    mutationKey: mutationKeys.batchUnlock(locationId),
+    mutationFn: (submissionUUIDs) => api.batchUnlockSubmissions(locationId, submissionUUIDs),
     onSuccess: () => {
       dispatch(actions.closeReview());
-      return queryClient.invalidateQueries({ queryKey: queryKeys.initialize() });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.initialize(locationId) });
     },
   });
 
   const downloadFilesMutation = useMutation({
     ...oraMutationOptions,
-    mutationKey: mutationKeys.downloadFiles(),
+    mutationKey: mutationKeys.downloadFiles(locationId),
     mutationFn: ({ submissionUUID, username }) => (
-      download.downloadFiles({ submissionUUID, username })
+      download.downloadFiles({ locationId, submissionUUID, username })
     ),
   });
 
@@ -146,8 +152,12 @@ export const GradingProvider = ({ children, initialState = {} }) => {
   // It runs after the render that first sees the submission in progress, so for that one render
   // there is no draft yet: draft edits and submitGrade are no-ops without one.
   useEffect(() => {
-    if (!submission || !submissionKeyUUID) { return; }
-    if (!derive.isGrading(derive.gradingStatusTransform(submission))) { return; }
+    if (!submission || !submissionKeyUUID) {
+      return;
+    }
+    if (!derive.isGrading(derive.gradingStatusTransform(submission))) {
+      return;
+    }
     dispatch(actions.setShowRubric(true));
     const gradeData = fillGradeData(getRubricConfig(), submission.gradeData);
     if (gradeData !== submission.gradeData) {
@@ -194,7 +204,10 @@ export const GradingProvider = ({ children, initialState = {} }) => {
   };
   const submitGrade = () => {
     const draft = gradingData[selectedUUID];
-    if (!draft) { return; }
+    // Team ORAs cannot be graded here (the rubric's button is disabled too).
+    if (!draft || getInitializeData()?.oraMetadata?.type === oraTypes.team) {
+      return;
+    }
     const rubricConfig = getRubricConfig() ?? { criteria: [] };
     const isValid = validation.isValidForSubmit(
       validation.overallFeedback(draft, rubricConfig),
@@ -214,7 +227,6 @@ export const GradingProvider = ({ children, initialState = {} }) => {
 
   // Not memoized: it is built from the useQuery and useMutation results, which are new objects
   // on every render, so a memo would never hit.
-  // eslint-disable-next-line react/jsx-no-constructed-context-values
   const value = {
     // state
     ...state,

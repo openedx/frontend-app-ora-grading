@@ -1,7 +1,7 @@
-import { StrictDict } from 'utils';
-import { getConfig } from '@edx/frontend-platform';
+import { StrictDict } from '@src/utils';
+import { getSiteConfig } from '@openedx/frontend-base';
 
-const baseUrl = () => getConfig().LMS_BASE_URL;
+const baseUrl = () => getSiteConfig().lmsBaseUrl;
 
 const api = () => `${baseUrl()}/api/`;
 const baseEsgUrl = () => `${api()}ora_staff_grader/`;

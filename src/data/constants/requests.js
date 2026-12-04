@@ -1,4 +1,4 @@
-import { StrictDict } from 'utils';
+import { StrictDict } from '@src/utils';
 
 export const ErrorCodes = StrictDict({
   missingParam: 'ERR_MISSING_PARAM',

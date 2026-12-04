@@ -1,12 +1,12 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import * as download from 'data/download';
-import { renderWithProviders } from 'test/renderWithProviders';
+import * as download from '@src/data/download';
+import { renderWithProviders, testLocationId } from '@src/test/renderWithProviders';
 import { FileDownload, statusMapping } from './FileDownload';
 import messages from './messages';
 
-jest.mock('data/services/lms/api', () => ({
+jest.mock('@src/data/services/lms/api', () => ({
   initializeApp: jest.fn(),
   fetchSubmission: jest.fn(),
   lockSubmission: jest.fn(),
@@ -16,19 +16,21 @@ jest.mock('data/services/lms/api', () => ({
   fetchSubmissionFiles: jest.fn(),
 }));
 
-jest.mock('data/download', () => ({
+jest.mock('@src/data/download', () => ({
   downloadFiles: jest.fn(),
 }));
 
 const deferred = () => {
   let resolve;
   let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 };
 
 const initializeData = {
-  isEnabled: true,
   courseMetadata: { courseId: 'test-course-id' },
   oraMetadata: { name: 'ora', type: 'individual', prompts: [] },
   submissions: { u1: { submissionUUID: 'u1', username: 'user-1' } },
@@ -59,7 +61,7 @@ describe('FileDownload', () => {
     renderButton();
     await clickButton();
     await waitFor(() => expect(download.downloadFiles).toHaveBeenCalledTimes(1));
-    expect(download.downloadFiles).toHaveBeenCalledWith({ submissionUUID: 'u1', username: 'user-1' });
+    expect(download.downloadFiles).toHaveBeenCalledWith({ locationId: testLocationId, submissionUUID: 'u1', username: 'user-1' });
   });
 
   it('renders with pending state while the download is pending', async () => {
@@ -77,7 +79,9 @@ describe('FileDownload', () => {
     download.downloadFiles.mockReturnValue(request.promise);
     renderButton();
     await clickButton();
-    await act(async () => { request.resolve(); });
+    await act(async () => {
+      request.resolve();
+    });
     await waitFor(() => expect(screen.getByRole('button')).toHaveClass('pgn__stateful-btn-state-completed'));
   });
 

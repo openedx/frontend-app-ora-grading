@@ -1,15 +1,14 @@
-import React from 'react';
 import PropTypes from 'prop-types';
 
 import { Form } from '@openedx/paragon';
-import { useIntl } from '@edx/frontend-platform/i18n';
+import { useIntl } from '@openedx/frontend-base';
 
 import {
   useGrading,
   useRubricConfig,
   useSelectedSubmission,
   useValidation,
-} from 'data/hooks';
+} from '@src/data/hooks';
 import messages from './messages';
 
 /**
@@ -48,9 +47,9 @@ export const RadioCriterion = ({
         </Form.Radio>
       ))}
       {isInvalid && (
-      <Form.Control.Feedback type="invalid" className="feedback-error-msg">
-        {intl.formatMessage(messages.rubricSelectedError)}
-      </Form.Control.Feedback>
+        <Form.Control.Feedback type="invalid" className="feedback-error-msg">
+          {intl.formatMessage(messages.rubricSelectedError)}
+        </Form.Control.Feedback>
       )}
     </Form.RadioSet>
   );

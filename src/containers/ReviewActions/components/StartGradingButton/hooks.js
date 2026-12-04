@@ -2,9 +2,9 @@ import React from 'react';
 
 import { Cancel, Highlight } from '@openedx/paragon/icons';
 
-import { useGrading, useRequests, useSelectedSubmission } from 'data/hooks';
-import { gradingStatuses as statuses } from 'data/services/lms/constants';
-import { StrictDict } from 'utils';
+import { useGrading, useRequests, useSelectedSubmission } from '@src/data/hooks';
+import { gradingStatuses as statuses } from '@src/data/services/lms/constants';
+import { StrictDict } from '@src/utils';
 import * as module from './hooks';
 
 import messages from './messages';
@@ -25,8 +25,8 @@ export const buttonConfig = {
 };
 
 export const state = StrictDict({
-  showConfirmStopGrading: (val) => React.useState(val),
-  showConfirmOverrideGrade: (val) => React.useState(val),
+  showConfirmStopGrading: (val) => React.useState(val), // eslint-disable-line react-hooks/rules-of-hooks
+  showConfirmOverrideGrade: (val) => React.useState(val), // eslint-disable-line react-hooks/rules-of-hooks
 });
 
 export const buttonArgs = ({
@@ -91,9 +91,9 @@ export const buttonHooks = ({ intl }) => {
     setShow: showState.stopGrading[1],
   };
 
-  const { startGrading, cancelGrading } = useGrading();
-  const { gradeStatus, gradingStatus } = useSelectedSubmission();
-  const requests = useRequests();
+  const { startGrading, cancelGrading } = useGrading(); // eslint-disable-line react-hooks/rules-of-hooks
+  const { gradeStatus, gradingStatus } = useSelectedSubmission(); // eslint-disable-line react-hooks/rules-of-hooks
+  const requests = useRequests(); // eslint-disable-line react-hooks/rules-of-hooks
   const gradeIsPending = requests.submitGrade.isPending;
   const lockIsPending = requests.setLock.isPending;
 

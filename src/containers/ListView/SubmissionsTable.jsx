@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import moment from 'moment';
 
 import {
@@ -6,14 +6,14 @@ import {
   TextFilter,
   MultiSelectDropdownFilter,
 } from '@openedx/paragon';
-import { useIntl } from '@edx/frontend-platform/i18n';
+import { useIntl } from '@openedx/frontend-base';
 
-import { gradingStatuses, submissionFields } from 'data/services/lms/constants';
-import lmsMessages from 'data/services/lms/messages';
+import { gradingStatuses, submissionFields } from '@src/data/services/lms/constants';
+import lmsMessages from '@src/data/services/lms/messages';
 
-import { useGrading, useOraMetadata, useSubmissionsList } from 'data/hooks';
+import { useGrading, useOraMetadata, useSubmissionsList } from '@src/data/hooks';
 
-import StatusBadge from 'components/StatusBadge';
+import StatusBadge from '@src/components/StatusBadge';
 import FilterStatusComponent from './FilterStatusComponent';
 import TableAction from './TableAction';
 import SelectedBulkAction from './SelectedBulkAction';
@@ -106,10 +106,10 @@ export const SubmissionsTable = () => {
         initialState={initialState}
         data={listData}
         tableActions={[
-          <TableAction handleClick={handleViewAllResponsesClick} />,
+          <TableAction key="view-all" handleClick={handleViewAllResponsesClick} />,
         ]}
         bulkActions={[
-          <SelectedBulkAction handleClick={handleViewAllResponsesClick} />,
+          <SelectedBulkAction key="view-selected" handleClick={handleViewAllResponsesClick} />,
         ]}
         columns={columns}
       >

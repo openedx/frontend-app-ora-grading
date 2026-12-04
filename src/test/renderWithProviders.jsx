@@ -1,11 +1,16 @@
-/* eslint-disable import/no-extraneous-dependencies */
-import React from 'react';
 import { render } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { IntlProvider } from '@edx/frontend-platform/i18n';
+import { IntlProvider } from '@openedx/frontend-base';
 
-import { GradingProvider } from 'data/GradingContext';
-import { queryKeys } from 'data/queryKeys';
+import { GradingProvider } from '@src/data/GradingContext';
+import { LocationIdProvider } from '@src/data/LocationIdContext';
+import { queryKeys } from '@src/data/queryKeys';
+
+/**
+ * The location the providers use unless a test passes its own.
+ */
+export const testLocationId = 'fake-location-id';
 
 /**
  * A bare QueryClient, on purpose: every option that matters is set on the queries and
@@ -13,19 +18,21 @@ import { queryKeys } from 'data/queryKeys';
  */
 export const createQueryClient = () => new QueryClient();
 
-const seedQueryClient = (queryClient, { initializeData, submissions }) => {
+const seedQueryClient = (queryClient, { locationId, initializeData, submissions }) => {
   if (initializeData !== undefined) {
-    queryClient.setQueryData(queryKeys.initialize(), initializeData);
+    queryClient.setQueryData(queryKeys.initialize(locationId), initializeData);
   }
   Object.entries(submissions || {}).forEach(([submissionUUID, data]) => {
-    queryClient.setQueryData(queryKeys.submission(submissionUUID), data);
+    queryClient.setQueryData(queryKeys.submission(locationId, submissionUUID), data);
   });
 };
 
 /**
- * Builds a wrapper component with QueryClientProvider, IntlProvider and GradingProvider.
+ * Builds a wrapper component with QueryClientProvider, IntlProvider, MemoryRouter,
+ * LocationIdProvider and GradingProvider.
  * @param {object} options
  * @param {QueryClient} [options.queryClient] - defaults to a fresh client
+ * @param {string} [options.locationId] - defaults to testLocationId
  * @param {object} [options.gradingState] - overlaid on the grading reducer's initial state
  * @param {object} [options.initializeData] - seeds the initialize query
  * @param {object} [options.submissions] - seeds submission queries, keyed by submissionUUID
@@ -33,18 +40,22 @@ const seedQueryClient = (queryClient, { initializeData, submissions }) => {
  */
 export const createWrapper = ({
   queryClient = createQueryClient(),
+  locationId = testLocationId,
   gradingState,
   initializeData,
   submissions,
 } = {}) => {
-  seedQueryClient(queryClient, { initializeData, submissions });
-  // eslint-disable-next-line react/prop-types
+  seedQueryClient(queryClient, { locationId, initializeData, submissions });
   const wrapper = ({ children }) => (
     <QueryClientProvider client={queryClient}>
       <IntlProvider locale="en" messages={{}}>
-        <GradingProvider initialState={gradingState}>
-          {children}
-        </GradingProvider>
+        <MemoryRouter>
+          <LocationIdProvider value={locationId}>
+            <GradingProvider initialState={gradingState}>
+              {children}
+            </GradingProvider>
+          </LocationIdProvider>
+        </MemoryRouter>
       </IntlProvider>
     </QueryClientProvider>
   );
@@ -58,6 +69,7 @@ export const createWrapper = ({
  */
 export const renderWithProviders = (ui, {
   queryClient,
+  locationId,
   gradingState,
   initializeData,
   submissions,
@@ -65,6 +77,7 @@ export const renderWithProviders = (ui, {
 } = {}) => {
   const { wrapper, queryClient: client } = createWrapper({
     queryClient,
+    locationId,
     gradingState,
     initializeData,
     submissions,
