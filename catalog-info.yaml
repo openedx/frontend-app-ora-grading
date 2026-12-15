@@ -14,7 +14,7 @@ metadata:
       title: "Stage Site"
       icon: "Web"
   annotations:
-    openedx.org/release: "master"     
+    openedx.org/release: "legacy-mfe"
 spec:
   owner: "user:codewithemad"
   type: 'website'
